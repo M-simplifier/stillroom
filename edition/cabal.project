@@ -1,0 +1,5 @@
+packages: .
+source-repository-package
+  type: git
+  location: https://github.com/M-simplifier/haskell-game-io
+  tag: 023f5629d4ac90f4734756729f66da65a19a2980

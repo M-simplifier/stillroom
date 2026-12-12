@@ -1,0 +1,2 @@
+packages: . ../../haskell-game-io
+optimization: 1
