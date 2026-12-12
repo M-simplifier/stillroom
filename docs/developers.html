@@ -1,54 +1,34 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Stillroom development notes: graphics in Haskell, typed coordinates, pure rendering plans, source code and verification.">
-  <meta name="theme-color" content="#12231e">
-  <meta property="og:title" content="Building Stillroom">
-  <meta property="og:description" content="A music and scenery app built with Haskell and raylib. Explore its design and implementation.">
-  <meta property="og:image" content="https://m-simplifier.github.io/stillroom/graphics-foundation.webp">
-  <title>Developers — Stillroom</title>
-  <link rel="canonical" href="https://m-simplifier.github.io/stillroom/developers.html">
-  <link rel="alternate" hreflang="en" href="https://m-simplifier.github.io/stillroom/developers.html">
-  <link rel="alternate" hreflang="ja" href="https://m-simplifier.github.io/stillroom/developers-ja.html">
-  <link rel="stylesheet" href="graphics-foundation.css">
-  <link rel="stylesheet" href="developers.css">
-</head>
-<body class="en">
-<a class="skip" href="#content">Skip to content</a>
-<header class="masthead wrap">
-  <a class="brand" href="./">◌ stillroom</a>
-  <nav aria-label="Main navigation"><a href="./">The app</a><a href="https://github.com/M-simplifier/stillroom">GitHub ↗</a><a href="developers-ja.html" lang="ja" hreflang="ja">日本語</a></nav>
-</header>
-<main class="developer-home wrap" id="content">
-  <div class="developer-intro">
-    <p class="kicker">Developers</p>
-    <h1>Building Stillroom</h1>
-    <p>Stillroom is a music and scenery app built with Haskell and raylib.<br>These notes connect the design to the code that runs it.</p>
-  </div>
-  <article class="feature-story">
-    <a href="haskell-renderer.html" hreflang="ja">
-      <img src="haskell-renderer.png" width="1600" height="900" alt="A grassy meadow beside a stream in Stillroom 0.12, with terrain and plants generated in Haskell.">
-      <div class="feature-copy"><p class="kicker">Graphics · 6 November 2026 · Japanese</p><h2>Moving Stillroom's renderer to Haskell</h2><p>From 660 to 40 bytes per grass blade. One Haskell expression supplies a CPU reference and GPU shader code, with explicit buffer and resource ownership.</p><span class="read-story">Read in Japanese <span aria-hidden="true">→</span></span></div>
-    </a>
-  </article>
-  <article class="feature-story">
-    <a href="graphics-foundation-en.html">
-      <img src="graphics-foundation.webp" width="1280" height="720" alt="A railcar beside a lake, with shadows on its wooden body and scenery reflected in the water.">
-      <div class="feature-copy"><p class="kicker">Graphics · 20 October 2026</p><h2>A 3D rendering<br>core in Haskell</h2><p>Geometry, shadows and reflections should describe the same world. Fixing flicker led to typed coordinates, pure frame plans and an explicit GPU boundary.</p><span class="read-story">Read the article <span aria-hidden="true">→</span></span></div>
-    </a>
-  </article>
-  <section class="developer-resources" aria-labelledby="resources-title">
-    <h2 id="resources-title">Code and documentation</h2>
-    <div class="resource-list">
-      <a href="https://github.com/M-simplifier/stillroom"><h3>Source code <span aria-hidden="true">↗</span></h3><p>MIT licensed. Build instructions, tests and changes.</p></a>
-      <a href="https://github.com/M-simplifier/stillroom/blob/main/docs/architecture.md"><h3>Application architecture <span aria-hidden="true">↗</span></h3><p>State transitions, music playback and native resource ownership.</p></a>
-      <a href="https://github.com/M-simplifier/stillroom/blob/main/docs/builtin-world.md"><h3>Music and scenery <span aria-hidden="true">↗</span></h3><p>Continuous composition, sounds that follow the journey, and reproducible assets.</p></a>
-      <a href="https://github.com/M-simplifier/stillroom/blob/main/docs/graphics-foundation.md"><h3>Graphics reference <span aria-hidden="true">↗</span></h3><p>Module responsibilities, verification conditions and sources.</p></a>
-    </div>
-  </section>
-</main>
-<footer class="wrap"><a class="brand" href="./">◌ stillroom</a><p>Haskell · raylib · OpenGL</p><a href="./">About the app →</a></footer>
-</body>
-</html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stillroom · What stops when you close the window?</title>
+<meta name="description" content="A quiet picture and music for work. Click for a train ride along the coast. Free for Windows.">
+<meta name="theme-color" content="#f6f4eb">
+<meta property="og:image" content="https://m-simplifier.github.io/stillroom/media/sun.webp">
+<link rel="alternate" hreflang="ja" href="developers-ja.html">
+<link rel="alternate" hreflang="en" href="developers.html">
+<link rel="stylesheet" href="room.css">
+</head><body class="story">
+<header><a class="word" href="index.html"><svg class="mark" width="38" height="36" viewBox="0 0 38 36" aria-hidden="true"><circle cx="19" cy="13" r="7.4"/><path d="M2 23h34M6 27h10m5 0h10M11 31h13"/></svg>Stillroom</a><nav><a href="index.html">The app</a><a href="developers-ja.html" lang="ja">日本語</a></nav></header>
+<main class="essay">
+<span class="eyebrow">STILLROOM　 /　 HASKELL</span>
+<h1>What stops when you close the window?</h1>
+<p>You close the window just as the train reaches a lighthouse. Three hours later the lighthouse is still beside you. The piano has moved on to another piece.</p>
+<figure><img src="media/sun.webp" width="1408" height="792" alt="The view during a ride"><img src="media/paper.webp" width="1408" height="792" alt="The same view back at work"><figcaption>Above, the ride. Below, the desk. Look at the lighthouse and the ferry.</figcaption></figure>
+<h2>Three short rides or one long one?</h2>
+<p>They should take you equally far. Counting frames would slow the train on a busy GPU. Using time since launch would take it past the lighthouse while you work.</p>
+<pre><code>ride n = act Leave . advance n . act Click
+stop   = advance day . ride twentySeconds
+
+watched ((stop . stop . stop) home)
+  == watched (ride oneMinute home)</code></pre>
+<p>We add up the nanoseconds the window is open. At the click, travel stops. The foreground spends another 0.42 seconds fading out. Click halfway through and the fade reverses from there.</p>
+<a class="line" href="https://github.com/M-simplifier/stillroom/blob/v2.0.0/edition/test/Laws.hs">Read the executable checks ↗</a>
+<h2>Even if a fence is passing</h2>
+<p>A screenshot would keep the passing fence. Instead, we draw the same moment again. Four plates drawn in Haskell meet a Vulkan shader for water and light. On the desk we remove the fence and grasses, soften the reflections and stop submitting frames once the picture settles.</p>
+<a class="line" href="https://github.com/M-simplifier/stillroom/tree/v2.0.0/edition/src/Stillroom">Time and rendering code ↗</a>
+<h2>Let the piano play</h2>
+<p>One audio stream carries the album. Wheels and waves have their own cursor. Closing the window leaves the album stream alone. Listen for a metallic edge in the second track. In Aya we paired the body of a piano with the brief attack of a bell.</p>
+<a class="line" href="https://github.com/M-simplifier/stillroom/tree/v2.0.0/edition/album">Explore the Aya scores ↗</a>
+<p>Made with　<a href="https://github.com/M-simplifier/haskell-game-io">Haskell Game IO</a>　·　<a href="https://github.com/M-simplifier/aya-daw">Aya</a></p>
+</main><footer><a class="word" href="index.html"><svg class="mark" width="38" height="36" viewBox="0 0 38 36" aria-hidden="true"><circle cx="19" cy="13" r="7.4"/><path d="M2 23h34M6 27h10m5 0h10M11 31h13"/></svg>Stillroom</a><div><a href="developers.html">Making Stillroom</a><a href="https://github.com/M-simplifier/stillroom">GitHub ↗</a><a href="https://github.com/M-simplifier/stillroom/releases/tag/v0.13.0">Version 0.13</a></div></footer></body></html>

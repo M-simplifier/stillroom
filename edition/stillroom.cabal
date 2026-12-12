@@ -1,0 +1,45 @@
+cabal-version: 3.0
+name: stillroom
+version: 2.0.0
+synopsis: A piano and the view from a railway window
+build-type: Simple
+license: MIT
+
+common checked
+  default-language: GHC2021
+  ghc-options: -Wall -Wcompat -Wincomplete-uni-patterns -Wincomplete-record-updates -threaded -rtsopts
+  build-depends: base >=4.18 && <4.23, bytestring, directory, filepath, containers,
+                 haskell-game-io:{audio,core,graphics} ==0.3.0.0
+
+executable stillroom
+  import: checked
+  hs-source-dirs: app, src
+  main-is: Main.hs
+  other-modules:
+    Stillroom.Window, Stillroom.Route, Stillroom.Listening,
+    Stillroom.Light, Stillroom.Print, Stillroom.Desk, Stillroom.Room
+  ghc-options: -with-rtsopts=-N2 -optl-mwindows
+  extra-libraries: user32, kernel32
+  if !os(windows)
+    buildable: False
+
+test-suite laws
+  import: checked
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test, src
+  main-is: Laws.hs
+  other-modules: Stillroom.Window, Stillroom.Route, Stillroom.Room, Stillroom.Desk
+
+executable listen-check
+  import: checked
+  hs-source-dirs: test, src
+  main-is: Listen.hs
+  other-modules: Stillroom.Listening
+
+executable printmaker
+  import: checked
+  hs-source-dirs: press
+  default-language: GHC2024
+  main-is: Main.hs
+  other-modules: Canvas, Shiomachi
+  build-depends: array, transformers

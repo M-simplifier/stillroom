@@ -1,0 +1,47 @@
+Stillroom 2.0  /  潮待ち線
+
+フォルダーごと展開して Stillroom.exe を開きます。
+ピアノが流れ、少し待つと画面には海だけが残ります。
+
+絵をクリックすると列車が動きます。もう一度クリックすると、
+そのときの風景が一枚の絵になります。音楽は続きます。
+次に開いたときは、同じところから出発します。
+
+作業中にマウスを動かすと操作が現れます。
+左下の地名で、夕景、雨、月夜へ。音量はマウスホイールでも変えられます。
+休憩中は絵のどこを押しても戻れます。別のアプリに移ると旅は止まります。
+
+Space または R   窓をひらく、閉じる
+Esc               作業に戻る、全画面を終える、操作を隠す
+F11               全画面
+M                 消音、解除
+↑ ↓              音量
+N                 次の曲
+C                 次の景色
+
+『海の見える席』 Aya で制作した全5曲が繰り返し流れます。
+01 水のひかり    02 橋の下で    03 白いシャツの午後
+04 夜の渡し      05 海の見える席
+
+Windows x64、Vulkan に対応したGPUとドライバーが必要です。オフラインで使えます。
+2.0 では内蔵の車窓とアルバムに絞りました。以前の曲や画像の登録、自由散歩、
+ほかの休憩画面は 0.13.0 で引き続き使えます。旧版の設定は変更しません。
+https://github.com/M-simplifier/stillroom/releases/tag/v0.13.0
+
+Stillroom 2.0  /  The coastal line
+
+Extract the entire folder and open Stillroom.exe. The piano starts. Leave the mouse
+still and the controls fade. Click the picture to ride. Click anywhere to return.
+The music continues. Your view becomes a still print. The next ride starts here.
+Moving to another app also ends a ride. Move the mouse to see the controls.
+The Japanese title at bottom left changes the light. The wheel changes volume.
+
+Space or R   Open or close the window       N    Next piece
+Esc          Return, exit full screen or hide controls
+F11          Full screen                    C    Next light
+M            Mute or unmute                 Up / Down    Volume
+
+Windows x64 and a Vulkan driver are required. The app works offline.
+This edition pairs one railway journey with five original pieces. Use 0.13.0
+for personal media, walking and the older rest scenes. Its settings stay separate.
+https://m-simplifier.github.io/stillroom/

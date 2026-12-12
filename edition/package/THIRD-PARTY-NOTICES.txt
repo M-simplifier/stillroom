@@ -1,0 +1,28 @@
+Stillroom 2.0 uses Haskell Game IO 0.3 by Masaya Shirasawa and contributors.
+The packaging audit is adapted from that project's Windows packager.
+See licenses/Haskell-Game-IO-LICENSE.txt and licenses/audio-codecs.txt.
+https://github.com/M-simplifier/haskell-game-io
+
+Noto Sans JP is distributed with its SIL Open Font License in resources/OFL.txt.
+The Haskell libraries, GHC RTS, MinGW-w64, LLVM compiler runtime and libffi
+notices are in licenses/. BUILD-INFO.json lists the bundled dependency notices.
+
+GNU MP 6.3.0 (MSYS2 MINGW64 revision 2) is distributed as libgmp-10.dll under
+the GNU Lesser General Public License version 3 or later. The GNU GPL and
+LGPL texts are in licenses/runtime/. You may modify the library and reverse
+engineer the combined work to debug those modifications.
+
+Close Stillroom and replace libgmp-10.dll alongside Stillroom.exe to use a
+compatible build. It must provide the GMP 6.3.0 exports for Windows x64 with
+64-bit limbs and zero nail bits. Keep a copy of the original DLL to restore it.
+
+The matching source archive is sources/mingw-w64-gmp-6.3.0-2.src.tar.zst. It
+contains the upstream source, patches and the MSYS2 build recipe. Extract it
+and open an MSYS2 MSYS shell with base-devel and the GMP signing key. In the
+directory containing PKGBUILD, run the following command and take
+mingw64/bin/libgmp-10.dll from the resulting package.
+
+    MINGW_ARCH=mingw64 makepkg-mingw -s
+
+https://www.msys2.org/wiki/Creating-Packages/
+https://gmplib.org/

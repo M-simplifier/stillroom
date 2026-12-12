@@ -10,31 +10,38 @@ jobs:
   windows:
     name: Windows build and laws
     runs-on: windows-latest
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: haskell-actions/setup@0f7370ccbc65f22514ec3e094f6601b8d61fbbf7 # v2.12.1
-        id: setup
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ghc-version: '9.6.7'
-          cabal-version: '3.12.1.0'
-          # build.ps1 prepares the pinned local dependencies before updating.
+          path: stillroom
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: M-simplifier/haskell-game-io
+          ref: 023f5629d4ac90f4734756729f66da65a19a2980
+          path: haskell-game-io
+          persist-credentials: false
+      - uses: haskell-actions/setup@0f7370ccbc65f22514ec3e094f6601b8d61fbbf7
+        with:
+          ghc-version: '9.14.1'
+          cabal-version: '3.18.2.0'
           cabal-update: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.setup.outputs.cabal-store }}
-          key: ${{ runner.os }}-ghc-9.6.7-${{ hashFiles('cabal.project.freeze') }}
-      - name: Build pinned source
+      - name: Compile the app and check interruptions, input and bookmarks
+        working-directory: stillroom/edition
         shell: pwsh
-        run: ./tools/build.ps1
-      - name: Package
+        run: |
+          cabal build --project-file=local.project --offline -j2 stillroom:exe:stillroom stillroom:exe:printmaker stillroom:exe:listen-check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cabal test --project-file=local.project --offline -j2 stillroom:test:laws --test-show-details=direct
+      - name: Check Windows package and notices
         shell: pwsh
-        run: ./tools/package.ps1
-      - name: Development tool boundaries
-        shell: pwsh
-        run: ./tools/test-dev.ps1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        run: |
+          ./stillroom/edition/package/Package.ps1 -WorkDirectory "$env:RUNNER_TEMP/stillroom" -SkipRuntimeCheck
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: stillroom-windows
+          if-no-files-found: error
           path: |
-            release/*.zip
-            release/SHA256SUMS.txt
+            ${{ runner.temp }}/stillroom/*.zip
+            ${{ runner.temp }}/stillroom/*.zip.sha256
