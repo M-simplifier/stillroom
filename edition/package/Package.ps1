@@ -72,9 +72,13 @@ $gameIO = (Resolve-Path -LiteralPath $GameIORoot).ProviderPath
 $work = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($WorkDirectory)
 if ($work -match '[^\x20-\x7e]') { throw 'Choose an ASCII path for -WorkDirectory. GHC 9.14.1 ships an llvm-ar that fails on these Unicode build paths.' }
 
-$ghc = (Get-Command ghc.exe -CommandType Application).Source
-$cabal = (Get-Command cabal.exe -CommandType Application).Source
-$tar = (Get-Command tar.exe -CommandType Application).Source
+# Match a shell invocation even if setup adds both slash spellings of a PATH entry.
+function Resolve-Tool([string] $Name) {
+    [IO.Path]::GetFullPath((Get-Command $Name -CommandType Application -TotalCount 1).Source)
+}
+$ghc = Resolve-Tool 'ghc.exe'
+$cabal = Resolve-Tool 'cabal.exe'
+$tar = Resolve-Tool 'tar.exe'
 $compiler = Invoke-Native $ghc @('--numeric-version')
 $target = Invoke-Native $ghc @('--print-target-platform')
 if ($compiler -ne '9.14.1' -or $target -ne 'x86_64-unknown-mingw32') {
