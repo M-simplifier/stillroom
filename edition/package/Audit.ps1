@@ -113,7 +113,7 @@ function Confirm-GmpThunks([string] $Nm, [string] $Path, $GmpImport) {
     $thunks
 }
 
-function Copy-HaskellNotices($Plan, [string[]] $ReleaseUnitIds, [string] $NoticeRoot, [string] $Destination) {
+function Copy-HaskellNotices($Plan, [string[]] $ReleaseUnitIds, [string] $NoticeRoot, [string] $Destination, $Studio) {
     $units = @{}
     foreach ($unit in $Plan.'install-plan') {
         $units.Add($unit.id, $unit)
@@ -124,23 +124,60 @@ function Copy-HaskellNotices($Plan, [string[]] $ReleaseUnitIds, [string] $Notice
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $NoticeRoot 'haskell-manifest.json') |
         ConvertFrom-Json
     $notices = @{}
-    foreach ($item in $manifest) { $notices.Add("$($item.package)-$($item.version)", $item) }
+    foreach ($item in $manifest) {
+        $notices.Add("$($item.package)-$($item.version)", @{ root = $NoticeRoot; item = $item })
+    }
+    # The Game IO manifest covers its own release. Ametsuchi bundles the notice for text.
+    if (-not $notices.ContainsKey('text-2.1.3')) {
+        $text = [ordered] @{
+            package = 'text'
+            version = '2.1.3'
+            declaredLicense = 'BSD-2-Clause'
+            source = 'https://downloads.haskell.org/ghc/9.14.1/ghc-9.14.1-src.tar.xz'
+            sourceSha256 = $null
+            notices = @(@{ path = 'text-2.1.3.txt'; sha256 = 'cf522e3d53b8d1768695fe5b66438baf4514fcd64b7a95739960f2f5b50c6ee8' })
+        }
+        $notices.Add('text-2.1.3', @{ root = (Join-Path $Studio['ametsuchi'].root 'licenses/windows'); item = $text })
+    }
 
     $visited = [System.Collections.Generic.HashSet[string]]::new()
+    $linkedStudio = [System.Collections.Generic.HashSet[string]]::new()
     while ($pending.Count -gt 0) {
         $id = $pending.Pop()
         if (-not $visited.Add($id)) { continue }
         $unit = $units[$id]
         if (-not $unit) { throw "Missing Cabal dependency $id." }
         foreach ($dependency in $unit['depends']) { $pending.Push($dependency) }
-        if ($unit.'pkg-name' -in 'haskell-game-io', 'stillroom') { continue }
-        $package = "$($unit.'pkg-name')-$($unit.'pkg-version')"
-        $item = $notices[$package]
-        if (-not $item -or $unit.type -ne 'pre-existing') {
+        $name = $unit.'pkg-name'
+        $version = $unit.'pkg-version'
+        if ($name -ceq 'stillroom') { continue }
+        if ($Studio.Contains($name)) {
+            $dependency = $Studio[$name]
+            $origin = $unit['pkg-src']
+            if ($unit.type -cne 'configured' -or $version -cne $dependency.version -or
+                -not $origin -or $origin.type -cne 'local' -or [IO.Path]::GetFullPath($origin.path) -ne $dependency.root) {
+                throw "Cabal did not use the reviewed checkout and version for $id."
+            }
+            if ($linkedStudio.Add($name)) {
+                $copy = Join-Path $Destination $dependency.notice
+                Copy-Item -LiteralPath (Join-Path $dependency.root 'LICENSE') -Destination $copy
+                [ordered] @{
+                    package = $name
+                    version = $version
+                    declaredLicense = 'MIT'
+                    source = "https://github.com/M-simplifier/$name/tree/v$version"
+                    sourceSha256 = $null
+                    notices = @(@{ path = $dependency.notice; sha256 = Get-Sha256 $copy })
+                }
+            }
+            continue
+        }
+        $noticeEntry = $notices["$name-$version"]
+        if (-not $noticeEntry -or $unit.type -ne 'pre-existing') {
             throw "Review the bundled notices for $id before packaging this build."
         }
-        foreach ($notice in $item.notices) {
-            $original = Join-Path $NoticeRoot $notice.path
+        foreach ($notice in $noticeEntry.item.notices) {
+            $original = Join-Path $noticeEntry.root $notice.path
             if ((Get-Sha256 $original) -ne $notice.sha256) {
                 throw "SHA-256 mismatch for notice $($notice.path)."
             }
@@ -148,6 +185,9 @@ function Copy-HaskellNotices($Plan, [string[]] $ReleaseUnitIds, [string] $Notice
             $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $copy)
             Copy-Item -LiteralPath $original -Destination $copy
         }
-        $item
+        $noticeEntry.item
+    }
+    foreach ($name in $Studio.Keys) {
+        if (-not $linkedStudio.Contains($name)) { throw "The release executable is missing its $name dependency." }
     }
 }

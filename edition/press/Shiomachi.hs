@@ -1,12 +1,12 @@
-module Shiomachi (sky, ocean, bank, outer, reeds, boat) where
+module Shiomachi (sky, ocean, outer, reeds, boat) where
 
 import Canvas
-import Control.Monad (forM_, replicateM_, when)
+import Control.Monad (replicateM_, when)
 import Data.Bits (shiftR, xor)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Word (Word32)
 
--- Geometry, palette and draw order follow the browser study, Window.in.
+-- The quiet light under the moving sun and the distant headland.
 sea, light :: Double
 sea = 499
 light = 1087
@@ -15,7 +15,7 @@ sky :: Sketch s ()
 sky = do
   box 0 0 1600 (sea+4) $
     gradient 0 sea ((0,0x347990) :| [(0.27,0x72adbb),(0.60,0xf6cfac),(0.86,0xffb985),(1,0xffeab9)])
-  glow light 332 609 0xffedb9bd
+  glow light 332 609 0xffedb95b
   opacity 0.45 $ do
     cloud 1220 127 460 101 49 0xcc9e92
     cloud (-222) 185 776 62 72 0xc68984
@@ -33,20 +33,10 @@ sky = do
     w <- range 11 136
     h <- range 0.19 1.27
     oval x y w h (wash 0xfff0c446) (-0.012)
-  glow light 377 247 0xffde97dc
-  glow light 377 92 0xfff2be99
-  dab light 377 40 40 (ink 0xffffe6)
-  replicateM_ 11 $ do
-    x <- range 987 1300
-    y <- range 386 416
-    w <- range 24 126
-    h <- range 0.6 1.4
-    dab x y w h (wash 0xffce8b87)
   mountains 490 86 250 139 (gradient 382 501 ((0,0xc6918b) :| [(1,0xf8c492)])) 64
   mountains 515 95 240 44 (gradient 398 502 ((0,0x917e84) :| [(1,0xe8b69b)])) 60
   mountains 509 94 203 90 (gradient 388 500 ((0,0x577384) :| [(1,0xbc9791)])) 54
   mountains 537 102 290 301 (gradient 398 501 ((0,0x406578) :| [(1,0x88838b)])) 37
-  glow light 453 250 0xffcd896b
   box 0 496 1600 3 (wash 0xffd69e66)
 
 cloud :: Double -> Double -> Double -> Double -> Word32 -> Word32 -> Sketch s ()
@@ -94,10 +84,6 @@ ocean :: Sketch s ()
 ocean = do
   box 0 sea 1600 410 $ gradient sea 900
     ((0,0xf9c593) :| [(0.045,0xdcac89),(0.17,0x83a5a5),(0.53,0x377b86),(1,0x114956)])
-  clipped 0 sea 1600 420 $ do
-    box 0 sea 1600 415 $ horizontal 0 1600 $ fmap (fmap rgba)
-      ((0,0x18485ac7) :| [(0.4,0x295e713d),(0.59,0xffb66735),(0.68,0xffdf8fda),(0.77,0xffd5a026),(1,0x34687d9c)])
-    glow light sea 174 0xffe7a8ae
   seed 481
   replicateM_ 5800 $ do
     depth <- (**1.7) <$> random
@@ -125,26 +111,6 @@ pine x y h paint = do
     oval tx branchY (r*1.42) (r*0.77) paint angle
     dab (tx+0.63*r) (branchY-r*0.53) (r*0.89) (r*0.48) paint
 
-tower :: Double -> Double -> Sketch s ()
-tower x y = translated x y $ do
-  shape [(-15,1),(-8,-77),(8,-77),(15,2)] (ink 0xfff1cc)
-  shape [(-15,1),(-8,-77),(-1,-77),(-4,1)] (ink 0x78888a)
-  shape [(-4,0),(-1,-77),(3,-77),(4,0)] (ink 0xdfc8a9)
-  forM_ [-57,-32,-9] $ \height -> box 3 height 3 7 (ink 0x2d4856)
-  box (-12) (-80) 24 5 (ink 0x243d49)
-  box (-14) (-82) 28 2 (ink 0x233d49)
-  box (-8) (-96) 16 14 (ink 0x294651)
-  box (-5) (-94) 11 11 (ink 0xffb866)
-  box (-1) (-93) 4 10 (ink 0xffffdc)
-  box (-8) (-85) 16 1 (ink 0x463840)
-  forM_ [-13,-6.5,0,6.5,13] $ \j -> line j (-89) j (-80) (ink 0x243d49) 0.95
-  box (-14) (-90) 28 1 (ink 0x243d49)
-  shape [(-11,-96),(0,-105),(11,-96)] (ink 0x963f2f)
-  shape [(-11,-96),(0,-105),(-2,-96)] (ink 0x5a4641)
-  box (-11) (-97) 22 2 (ink 0x30363c)
-  line 0 (-105) 0 (-116) (ink 0x263e45) 1.5
-  glow 2 (-89) 28 0xffcf6b83
-
 cottage :: Double -> Double -> Double -> Sketch s ()
 cottage x y w = do
   box x (y-14) w 14 (ink 0xe6c7a4)
@@ -152,89 +118,6 @@ cottage x y w = do
   shape [(x-5,y-13),(x+3,y-23),(x+w-6,y-23),(x+w+3,y-13)] (ink 0xa85235)
   box x (y-15) w 2 (ink 0x493e3c)
   steps 4 w (pure 11) $ \k -> box (x+k) (y-11) 4 6 (ink 0x304658)
-
-cape :: Sketch s ()
-cape = do
-  seed 437
-  shape ((0,570) : [(x,coast x) | x <- [0,2..674]] ++ [(675,570)]) $
-    gradient 340 570 ((0,0x205164) :| [(1,0x0b374b)])
-  clipped 0 298 674 271 $
-    replicateM_ 400 $ do
-      x <- range 0 681
-      y <- range (max 435 (coast x)) 585
-      w <- range 8 44
-      when (y >= coast x+10) $ do
-        relief <- range 1 13
-        color <- wash <$> pick (0x56667470 :| [0x112f40ba,0x283c4bcc,0xa4806844])
-        shape [(x,y),(x+w*0.53,y-relief),(x+w,y+1),(x+w*1.5,y+23),(x-w*0.3,y+24)] color
-        line (x+w*0.55) (y-5) (x+w*1.45) (y+23) (wash 0xffcc893f) 1.25
-  steps 12 646 (range 3 10) $ \x -> do
-    h <- if x > 310 && x < 500
-      then range 4 12
-      else do
-        base <- range 5 19
-        extra <- if x < 305 then range 3 35 else pure 0
-        pure (base+extra)
-    pine x (coast x+9) h (ink 0x1f4b54)
-  let k = 431
-      y = coast k+1
-  shape [(325,coast 325+4),(390,y-5),(461,y-2),(519,coast 519+17),(433,y+26)] (ink 0x3a5153)
-  tower k y
-  cottage (k-54) (y+5) 35
-  cottage (k+14) (y+8) 34
-  steps 0 630 (range 2 6) $ \x -> do
-    down <- range 7 26
-    let yy = coast x+down
-    h <- if x < 315 then range 9 46 else range 3 19
-    color <- ink <$> pick (0x162f3d :| [0x183a44,0x244a4a,0x285250,0x123642])
-    pine x yy h color
-    lit <- (>0.6) <$> random
-    when lit $ do
-      w <- range 1 6
-      dab (x+4) (yy-h) w 2 (wash 0xffbe6959)
-  replicateM_ 310 $ do
-    x <- (*740) <$> random
-    waterline <- range 566 576
-    w <- range 5 34
-    h <- range 0.18 1.15
-    color <- wash <$> pick (0xffefbb8c :| [0x23556580,0x36607866])
-    dab x waterline w h color
-  replicateM_ 550 $ do
-    x <- (*675) <$> random
-    u <- square <$> random
-    w <- range 4 38
-    h <- range 0.23 2.4
-    color <- wash <$> pick (0x173d4f45 :| [0x093b4f8a,0x0e384856])
-    dab x (571+u*135*(1-x/895)) w h color
-  where
-    coast x = 570 - 136*(max 0 (sin ((x+155)/822*pi)) ** 0.65)*(1+0.43*terrain (x/91+7)) - 0.039*(635-x)
-
-bank :: Sketch s ()
-bank = clipped 0 0 1300 720 $ do
-  translated 490 0 cape
-  seed 43
-  shape ((0,570) : [(x,ridge x) | x <- [0,3..492]] ++ [(500,565),(510,570)]) $
-    gradient 391 570 ((0,0x205164) :| [(1,0x143746)])
-  replicateM_ 370 $ do
-    x <- range 21 502
-    y <- range (ridge x+8) 570
-    when (y < 564) $ do
-      w <- range 3 22
-      h <- range 1 8
-      color <- wash <$> pick (0x163b4799 :| [0x35616a88,0x395764a6])
-      angle <- range (-0.6) 0.1
-      oval x y w h color angle
-  steps 18 520 (pure 4) $ \x -> do
-    h <- range 7 24
-    pine x (ridge x+12) h (ink 0x183c42)
-  replicateM_ 280 $ do
-    x <- (*505) <$> random
-    u <- square <$> random
-    w <- range 2 37
-    h <- range 0.24 2.1
-    dab x (571+u*x*0.18) w h (wash 0x10354453)
-  where
-    ridge x = 570-132*((x/490) ** 0.62)-20*sin (x/112)-55*min 1 (x/60)*terrain (x/123+49)
 
 outer :: Sketch s ()
 outer = do
@@ -282,14 +165,14 @@ reeds = do
 
 boat :: Double -> Double -> Sketch s ()
 boat x y = translated x y $ do
-  shape [(-39,-7),(38,-7),(30,-1),(-32,-1)] (ink 0x3d5358)
+  shape [(-39,-7),(38,-7),(34,-1),(-29,-1)] (ink 0x3d5358)
   box (-21) (-14) 40 7 (ink 0xffdfb2)
   box (-15) (-18) 18 4 (ink 0xeed4b4)
   box (-20) (-12) 37 2 (ink 0x5e6d72)
   line 6 (-16) 6 (-30) (ink 0x6d6158) 1.5
   box (-12) (-23) 6 5 (ink 0xb35134)
   replicateM_ 15 $ do
-    u <- range (-102) 47
+    u <- range (-42) 109
     v <- range (-0.3) 5
     w <- range 12 55
     dab u v w 0.67 (wash 0xfff9d9af)

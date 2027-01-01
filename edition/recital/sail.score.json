@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "title": "Stillroom / sail",
+  "id": "sail",
+  "tempo": 60,
+  "bars": 8,
+  "beatsPerBar": 7,
+  "masterGain": 0.84,
+  "tracks": [
+    {
+      "id": "hand0",
+      "name": "bowed",
+      "instrument": "bowed",
+      "gain": 0.67,
+      "pan": -0.21,
+      "patch": {
+        "attack": 0.89,
+        "release": 1.47,
+        "cutoff": 2100,
+        "resonance": 0.06,
+        "tone": 0.12,
+        "delaySend": 0,
+        "delayFeedback": 0
+      }
+    },
+    {
+      "id": "hand1",
+      "name": "glass",
+      "instrument": "glass",
+      "gain": 0.19,
+      "pan": 0.27,
+      "patch": {
+        "attack": 1.2,
+        "release": 1.7,
+        "cutoff": 1640,
+        "resonance": 0.06,
+        "tone": 0.09,
+        "delaySend": 0,
+        "delayFeedback": 0
+      }
+    }
+  ],
+  "patterns": [
+    {
+      "id": "keys",
+      "length": 56,
+      "notes": [
+        [
+          0,
+          2.88,
+          43,
+          0.38
+        ],
+        [
+          7,
+          2.88,
+          47,
+          0.38
+        ],
+        [
+          14,
+          2.88,
+          51,
+          0.38
+        ],
+        [
+          21,
+          2.88,
+          55,
+          0.38
+        ],
+        [
+          28,
+          2.88,
+          59,
+          0.38
+        ],
+        [
+          35,
+          2.88,
+          63,
+          0.38
+        ],
+        [
+          42,
+          2.88,
+          67,
+          0.38
+        ],
+        [
+          49,
+          2.88,
+          71,
+          0.38
+        ]
+      ]
+    }
+  ],
+  "clips": [
+    {
+      "track": "hand0",
+      "pattern": "keys",
+      "at": 0
+    },
+    {
+      "track": "hand1",
+      "pattern": "keys",
+      "at": 0
+    }
+  ],
+  "mixer": {
+    "tracks": [
+      {
+        "id": "hand0",
+        "sends": [
+          {
+            "to": "room",
+            "gain": 0.64
+          }
+        ]
+      },
+      {
+        "id": "hand1",
+        "sends": [
+          {
+            "to": "room",
+            "gain": 0.58
+          }
+        ]
+      }
+    ],
+    "buses": [
+      {
+        "id": "room",
+        "inserts": [
+          {
+            "type": "reverb",
+            "mix": 1,
+            "decay": 3.9,
+            "preDelayMs": 27
+          },
+          {
+            "type": "highpass",
+            "hz": 145
+          }
+        ]
+      }
+    ]
+  }
+}

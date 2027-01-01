@@ -1,42 +1,42 @@
-# Stillroom 2.0
+# Stillroom 3.0
 
-Music for work. A railway window for breaks.
+A piano for work and a railway window for breaks. Free and offline on Windows x64.
 
-[Download for Windows x64](https://github.com/M-simplifier/stillroom/releases/download/v2.0.0/Stillroom-2.0.0-Windows-x64.zip) · [Try the window](https://m-simplifier.github.io/stillroom/) · [日本語](https://m-simplifier.github.io/stillroom/ja.html) · [Controls](edition/Guide.txt)
+[Download the ZIP](https://github.com/M-simplifier/stillroom/releases/download/v3.0.0/Stillroom-3.0.0-Windows-x64.zip) · [Try the window](https://m-simplifier.github.io/stillroom/) · [日本語](https://m-simplifier.github.io/stillroom/ja.html) · [Controls](edition/Guide.txt)
 
-![A train window overlooking a lighthouse and the sea](docs/media/sun.webp)
+![The coastal line, just before sunset](docs/media/desk.webp)
 
-Unzip the folder and open **Stillroom.exe**. Five original pieces play on a loop. The controls fade away, leaving a still picture. Click anywhere on the picture to watch the train travel down the coast. Click again to keep the view and return to work. The music continues. The train waits for you.
+Extract the whole folder and open **Stillroom.exe**. The piano starts. The controls fade, leaving a still picture. Click the picture to take the train along the coast. Click again to keep the view. The wheels and wind fall away while the music continues. Close Stillroom and both the journey and the score wait for you.
 
-The Windows x64 app works offline. A Vulkan driver is required. The executable is unsigned. If you need custom media, walking or the older scenes, keep [0.13.0](https://github.com/M-simplifier/stillroom/releases/tag/v0.13.0) alongside it. Version 2 stores its bookmark and volume separately. It has no account, analytics or online services.
+Requires a Vulkan 1.3 GPU and driver. The app is unsigned. It has no account, analytics or online services. On first use, version 3 copies the volume and mute preferences from version 2 if available. It starts a new journey with a new score and keeps a separate bookmark.
 
 ## How the window works
 
-[Window](edition/src/Stillroom/Window.hs) counts time spent travelling. [Route](edition/src/Stillroom/Route.hs) scores light, motion and wind over that clock. A click freezes the view immediately, even though the foreground takes 420 ms to fade. [Light](edition/src/Stillroom/Light.hs) is a fragment shader written in Haskell. [Listening](edition/src/Stillroom/Listening.hs) feeds one continuous album stream and mixes in a separate environmental voice.
+[Window](edition/src/Stillroom/Window.hs) counts only the time spent travelling. [Route](edition/src/Stillroom/Route.hs) positions the islands and the ferry and computes daylight and weather. [Print](edition/src/Stillroom/Print.hs) keeps two shores in view and paints the next one in memory. [Light](edition/src/Stillroom/Light.hs) folds the coast into the water in a Haskell fragment shader. When the controls have faded and the window is still, the desktop waits for input.
 
-[The four plates](edition/press/README.md) are drawn by Haskell and shipped pre-rendered. [The album](edition/album/README.md) was written for [Aya 0.4](https://github.com/M-simplifier/aya-daw). Open its five scores, or [render them again](edition/album/REPLAY.md). The website uses compressed copies and a shorter browser arrangement of the ride.
+[Writing](edition/src/Stillroom/Score/Writing.hs) composes *The Answering Window* in small phrases. [Score](edition/src/Stillroom/Score.hs) plays them on four instruments made in [Aya 0.5.0](https://github.com/M-simplifier/aya-daw/releases/tag/v0.5.0). [Listening](edition/src/Stillroom/Listening.hs) streams the score and mixes a separate track for the train and sea. The music bookmark counts frames mixed for output, excluding the synthesis queue. Hardware output latency remains.
 
-## Reproduce a build
+[Draw the coast](edition/press/README.md) · [Play the opening in Aya](edition/recital/README.md) · [Rebuild the waves and wheels](edition/field/README.md) · [Read the design notes](https://m-simplifier.github.io/stillroom/developers.html)
 
-On Windows x64 use GHC 9.14.1, Cabal 3.18.2.0, PowerShell 7.4+ and an ASCII build path. From the root of this checkout, place [Haskell Game IO 0.3](https://github.com/M-simplifier/haskell-game-io) in a sibling folder.
+## Build and check
+
+The [Windows packaging guide](edition/package/README.md) lists the exact Haskell Game IO, Ametsuchi, Itonami and Utsuroi revisions. Use GHC 9.14.1, Cabal 3.18.2.0, PowerShell 7.4+ and an ASCII build path. From the root with the four checkouts alongside this one, run
 
 ```powershell
-git clone https://github.com/M-simplifier/haskell-game-io.git ../haskell-game-io
-git -C ../haskell-game-io checkout --detach 023f5629d4ac90f4734756729f66da65a19a2980
-Set-Location edition
-cabal test --offline --project-file=local.project stillroom:test:laws
-cabal build --offline --project-file=local.project stillroom:exe:stillroom
-Set-Location ..
-./edition/package/Package.ps1 -WorkDirectory C:/build/stillroom
+./edition/package/Package.ps1 -WorkDirectory C:/build/stillroom -RunChecks
 ```
 
-Use the [packaging instructions](edition/package/README.md) to build the standalone ZIP, including the icon, runtime, audio, plates and notices. A bare Cabal executable needs the three sibling folders `music`, `prints` and `resources`. The packager verifies a newly unpacked build on a machine with Vulkan and a sound device. To repeat the checks from the extracted folder use fresh output directories.
+The packager checks the laws, the score and a hidden, muted ride from a freshly extracted archive. A bare executable needs the folders `music`, `instrument`, `prints` and `resources`. To repeat the native checks, run these commands in the extracted directory using fresh output folders.
 
 ```powershell
 ./Stillroom.exe --verify C:/build/trace
 ./Stillroom.exe --proof C:/build/frames
 ```
 
-The first check runs a hidden, muted ride. See `check.txt` for the audio counters and the final `OK`. The second renders the native scene in several lights and aspect ratios. Neither opens your saved journey.
+See `check.txt` for the audio counters and final `OK`. The second command renders several lights, stops and aspect ratios. Neither command opens your saved journey.
+
+## Previous editions and licenses
+
+[Version 2](https://github.com/M-simplifier/stillroom/releases/tag/v2.0.0) has the original five-track [album](https://github.com/M-simplifier/stillroom/tree/v2.0.0/edition/album) and the three light presets. [Version 0.13](https://github.com/M-simplifier/stillroom/releases/tag/v0.13.0) supports personal music, images and walking.
 
 Code, original illustrations and original recordings are under [MIT](LICENSE). Noto Sans JP uses [OFL 1.1](edition/resources/OFL.txt). See the [third-party notices](edition/package/THIRD-PARTY-NOTICES.txt) and the licenses and corresponding GMP source included in the ZIP.

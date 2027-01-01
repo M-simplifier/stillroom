@@ -3,9 +3,13 @@
 param(
     [Parameter(Mandatory)] [string] $WorkDirectory,
     [string] $GameIORoot = (Join-Path $PSScriptRoot '../../../haskell-game-io'),
+    [string] $AmetsuchiRoot = (Join-Path $PSScriptRoot '../../../ametsuchi'),
+    [string] $ItonamiRoot = (Join-Path $PSScriptRoot '../../../itonami'),
+    [string] $UtsuroiRoot = (Join-Path $PSScriptRoot '../../../utsuroi'),
     [string] $GmpBinaryArchive,
     [string] $GmpSourceArchive,
     [ValidateRange(1, 64)] [int] $Jobs = 2,
+    [switch] $RunChecks,
     [switch] $SkipRuntimeCheck
 )
 
@@ -68,7 +72,16 @@ if (-not $IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArc
     throw 'Run this script from x64 PowerShell on Windows.'
 }
 $edition = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
-$gameIO = (Resolve-Path -LiteralPath $GameIORoot).ProviderPath
+$studio = [ordered] @{
+    'haskell-game-io' = @{ root = $GameIORoot; version = '0.4.4.0'; notice = 'Haskell-Game-IO-LICENSE.txt' }
+    ametsuchi = @{ root = $AmetsuchiRoot; version = '0.3.2.0'; notice = 'Ametsuchi-LICENSE.txt' }
+    itonami = @{ root = $ItonamiRoot; version = '0.1.3.0'; notice = 'Itonami-LICENSE.txt' }
+    utsuroi = @{ root = $UtsuroiRoot; version = '0.2.4.0'; notice = 'Utsuroi-LICENSE.txt' }
+}
+foreach ($dependency in $studio.Values) {
+    $dependency.root = (Resolve-Path -LiteralPath $dependency.root).ProviderPath
+}
+$gameIO = $studio['haskell-game-io'].root
 $work = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($WorkDirectory)
 if ($work -match '[^\x20-\x7e]') { throw 'Choose an ASCII path for -WorkDirectory. GHC 9.14.1 ships an llvm-ar that fails on these Unicode build paths.' }
 
@@ -81,8 +94,9 @@ $cabal = Resolve-Tool 'cabal.exe'
 $tar = Resolve-Tool 'tar.exe'
 $compiler = Invoke-Native $ghc @('--numeric-version')
 $target = Invoke-Native $ghc @('--print-target-platform')
-if ($compiler -ne '9.14.1' -or $target -ne 'x86_64-unknown-mingw32') {
-    throw 'Use the GHC 9.14.1 Windows x64 bindist.'
+$cabalVersion = Invoke-Native $cabal @('--numeric-version')
+if ($compiler -ne '9.14.1' -or $target -ne 'x86_64-unknown-mingw32' -or $cabalVersion -ne '3.18.2.0') {
+    throw 'Use the GHC 9.14.1 Windows x64 bindist and Cabal 3.18.2.0.'
 }
 $toolchain = Join-Path (Split-Path -Parent (Invoke-Native $ghc @('--print-libdir'))) 'mingw/bin'
 $windres = Join-Path $toolchain 'windres.exe'
@@ -118,11 +132,13 @@ try {
     finally { Pop-Location }
     $resourceObject = (Join-Path $resources 'Stillroom.o').Replace('\', '/')
 
-    # Keep the two local packages and optimization level from edition/local.project.
+    # Use the local project packages with the Windows release link settings.
     $project = Join-Path $build 'release.project'
     $config = Join-Path $work 'cabal.config'
+    $packageRoots = @($edition) + @($studio.Values | ForEach-Object { $_.root })
+    $packagePaths = ($packageRoots | ForEach-Object { '"{0}"' -f $_.Replace('\', '/') }) -join ' '
     @"
-packages: "$($edition.Replace('\', '/'))" "$($gameIO.Replace('\', '/'))"
+packages: $packagePaths
 optimization: 1
 active-repositories: :none
 write-ghc-environment-files: never
@@ -135,26 +151,48 @@ store-dir: $(Join-Path $work 'cabal-store')
 logs-dir: $(Join-Path $work 'cabal-logs')
 "@ | Set-Content -LiteralPath $config -Encoding utf8NoBOM
     $dist = Join-Path $build 'dist'
+    $cabalOptions = @('--offline', "--jobs=$Jobs", '--project-file=release.project', "--builddir=$dist",
+        "--with-compiler=$ghc", '--disable-response-files', '--ar-options=--rsp-quoting=posix')
+    $buildTargets = @('stillroom:exe:stillroom')
+    if ($RunChecks) {
+        $buildTargets += @('stillroom:exe:printmaker', 'stillroom:exe:reel', 'stillroom:exe:recital', 'stillroom:exe:listen-check', 'stillroom:test:laws')
+    }
     Push-Location -LiteralPath $build
     try {
-        Invoke-Native $cabal @("--config-file=$config", 'build', 'exe:stillroom', '--offline', "--jobs=$Jobs",
-            '--project-file=release.project', "--builddir=$dist", "--with-compiler=$ghc",
-            '--disable-response-files', '--ar-options=--rsp-quoting=posix') | Out-Host
+        Invoke-Native $cabal (@("--config-file=$config", 'build') + $cabalOptions + $buildTargets) | Out-Host
+        if ($RunChecks) {
+            # Cabal starts the law executable from the build tree, with the reviewed DLL on PATH.
+            $oldPath = $env:PATH
+            try {
+                $env:PATH = "$(Split-Path -Parent (Join-Path $runtime $dllMember));$oldPath"
+                Invoke-Native $cabal (@("--config-file=$config", 'test') + $cabalOptions +
+                    @('stillroom:test:laws', '--test-show-details=direct')) | Out-Host
+            } finally { $env:PATH = $oldPath }
+        }
     } finally { Pop-Location }
 
     $plan = Get-Content -LiteralPath (Join-Path $dist 'cache/plan.json') -Raw | ConvertFrom-Json -AsHashtable
     $components = @($plan.'install-plan' | Where-Object { $_.'pkg-name' -eq 'stillroom' -and $_['component-name'] -eq 'exe:stillroom' })
     if ($components.Count -ne 1 -or -not $components[0]['bin-file']) { throw 'Could not locate the release executable in the Cabal plan.' }
+    if ($RunChecks) {
+        $recital = @($plan.'install-plan' | Where-Object { $_.'pkg-name' -eq 'stillroom' -and $_['component-name'] -eq 'exe:recital' })
+        if ($recital.Count -ne 1 -or -not $recital[0]['bin-file']) { throw 'Could not locate the score checks.' }
+        $oldPath = $env:PATH
+        Push-Location -LiteralPath $edition
+        try {
+            $env:PATH = "$(Split-Path -Parent (Join-Path $runtime $dllMember));$oldPath"
+            Invoke-Native $recital[0]['bin-file'] @('check') | Out-Host
+        } finally { $env:PATH = $oldPath; Pop-Location }
+    }
     $exe = $components[0]
     $version = $exe.'pkg-version'
-    if ($version -ne '2.0.0') { throw 'Update the version in Stillroom.rc and Stillroom.manifest when changing the Cabal version.' }
 
     $folder = "Stillroom-$version"
     $run = Join-Path $work "run-$([guid]::NewGuid().ToString('N'))"
     $stage = Join-Path $run "stage/$folder"
     $notices = Join-Path $stage 'licenses'
     $sources = Join-Path $stage 'sources'
-    $null = New-Item -ItemType Directory -Path $stage, $notices, $sources, (Join-Path $stage 'prints'), (Join-Path $stage 'resources'), (Join-Path $stage 'music')
+    $null = New-Item -ItemType Directory -Path $stage, $notices, $sources
     $stagedExe = Join-Path $stage 'Stillroom.exe'
     Copy-Item -LiteralPath $exe.'bin-file' -Destination $stagedExe
     Invoke-Native $strip @('--strip-debug', $stagedExe)
@@ -162,23 +200,25 @@ logs-dir: $(Join-Path $work 'cabal-logs')
     Copy-Item -LiteralPath (Join-Path $edition '../LICENSE') -Destination $stage
     $guide = Join-Path $edition 'Guide.txt'
     if (Test-Path -LiteralPath $guide -PathType Leaf) { Copy-Item -LiteralPath $guide -Destination $stage }
-    foreach ($name in 'cape.png', 'reeds.png', 'sky.png', 'village.png') {
-        Copy-Item -LiteralPath (Join-Path $edition "prints/$name") -Destination (Join-Path $stage 'prints')
-    }
-    foreach ($name in 'NotoSansJP.otf', 'OFL.txt', 'stillroom.ico') {
-        Copy-Item -LiteralPath (Join-Path $edition "resources/$name") -Destination (Join-Path $stage 'resources')
-    }
-    foreach ($name in '01.wav', '02.wav', '03.wav', '04.wav', '05.wav', 'shore.wav') {
-        Copy-Item -LiteralPath (Join-Path $edition "music/$name") -Destination (Join-Path $stage 'music')
+    $assetPaths = @(
+        'prints/atlas.png', 'prints/sky.png', 'prints/reeds.png', 'prints/village.png',
+        'resources/NotoSansJP.otf', 'resources/OFL.txt', 'resources/stillroom.ico',
+        'music/shore.wav',
+        'instrument/linen.wav', 'instrument/sun.wav', 'instrument/sail.wav', 'instrument/bead.wav'
+    )
+    $assets = foreach ($asset in $assetPaths) {
+        $copy = Join-Path $stage $asset
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $copy))
+        Copy-Item -LiteralPath (Join-Path $edition $asset) -Destination $copy
+        [ordered] @{ path = $asset; sha256 = Get-Sha256 $copy }
     }
 
-    Copy-Item -LiteralPath (Join-Path $gameIO 'LICENSE') -Destination (Join-Path $notices 'Haskell-Game-IO-LICENSE.txt')
     Copy-Item -LiteralPath (Join-Path $gameIO 'licenses/audio-codecs.txt') -Destination $notices
     Copy-Item -LiteralPath (Join-Path $licenseRoot 'runtime') -Destination $notices -Recurse
     Copy-Item -LiteralPath (Join-Path $licenseRoot 'gmp-package.json') -Destination $notices
     Copy-Item -LiteralPath $sourceArchive -Destination (Join-Path $sources ([Uri] $gmp.source.url).Segments[-1])
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.txt') -Destination $stage
-    $haskell = @(Copy-HaskellNotices $plan @($exe.id) $licenseRoot $notices | Sort-Object package)
+    $haskell = @(Copy-HaskellNotices $plan @($exe.id) $licenseRoot $notices $studio | Sort-Object { $_.package })
 
     $peResources = (Invoke-Native $inspector @('--coff-resources', $stagedExe)) -join "`n"
     $embedded = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($stagedExe))
@@ -186,13 +226,19 @@ logs-dir: $(Join-Path $work 'cabal-logs')
         -not $embedded.Contains('>PerMonitorV2</dpiAwareness>')) {
         throw 'Expected the icon and PerMonitorV2 manifest in Stillroom.exe.'
     }
+    $windowsVersion = "$version.0"
+    $assemblyVersion = [regex]::Escape($windowsVersion)
     $versionInfo = (Get-Item -LiteralPath $stagedExe).VersionInfo
-    if ($versionInfo.FileVersion -cne $version -or $versionInfo.ProductVersion -cne $version) {
+    $fileVersion = @($versionInfo.FileMajorPart, $versionInfo.FileMinorPart, $versionInfo.FileBuildPart, $versionInfo.FilePrivatePart) -join '.'
+    $productVersion = @($versionInfo.ProductMajorPart, $versionInfo.ProductMinorPart, $versionInfo.ProductBuildPart, $versionInfo.ProductPrivatePart) -join '.'
+    if ($versionInfo.FileVersion -cne $version -or $versionInfo.ProductVersion -cne $version -or
+        $fileVersion -cne $windowsVersion -or $productVersion -cne $windowsVersion -or
+        $embedded -notmatch "<assemblyIdentity\b[^>]*\bversion=`"$assemblyVersion`"") {
         throw 'Windows version resources must match the Cabal package version.'
     }
     $systemDlls = @('advapi32.dll', 'avrt.dll', 'dbghelp.dll', 'dwmapi.dll', 'gdi32.dll', 'kernel32.dll',
         'msvcrt.dll', 'ntdll.dll', 'ole32.dll', 'rpcrt4.dll', 'shell32.dll', 'shlwapi.dll', 'user32.dll',
-        'winmm.dll', 'ws2_32.dll', 'wsock32.dll')
+        'winmm.dll', 'ws2_32.dll', 'wsock32.dll', 'xinput1_4.dll')
     $audit = foreach ($file in 'Stillroom.exe', 'libgmp-10.dll') {
         $path = Join-Path $stage $file
         $imports = Get-PeImports $inspector $path
@@ -217,6 +263,7 @@ logs-dir: $(Join-Path $work 'cabal-logs')
         gmp = $gmp
         binaries = $audit
         haskell = $haskell
+        assets = $assets
     } | ConvertTo-Json -Depth 9 | Set-Content -LiteralPath (Join-Path $stage 'BUILD-INFO.json') -Encoding utf8NoBOM
 
     $zip = Join-Path $work "$folder-Windows-x64.zip"

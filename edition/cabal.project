@@ -1,5 +1,21 @@
 packages: .
+
 source-repository-package
   type: git
   location: https://github.com/M-simplifier/haskell-game-io
-  tag: 023f5629d4ac90f4734756729f66da65a19a2980
+  tag: 247c22cbd92687cbe0b88d48ff6222f5d7762969
+
+source-repository-package
+  type: git
+  location: https://github.com/M-simplifier/ametsuchi
+  tag: 5f35be7bf421333901037de7ab09f4a756b3e18e
+
+source-repository-package
+  type: git
+  location: https://github.com/M-simplifier/itonami
+  tag: 479b8b183b1a87df98cf1b359d2a7bbc1b8c8e60
+
+source-repository-package
+  type: git
+  location: https://github.com/M-simplifier/utsuroi
+  tag: 65e961fdd0a4d9d527c28d6b7c9b982da47543f4
