@@ -1,6 +1,6 @@
-# Stillroom 3.0.0 の Windows x64 配布 ZIP を作る
+# Stillroom 3.1.0 の Windows x64 配布 ZIP を作る
 
-ZIP を展開し、`Stillroom-3.0.0` フォルダー内の `Stillroom.exe` を開きます。実行ファイルと、絵、音、フォントなどが同じフォルダーに入っています。操作は同梱の `Guide.txt` にあります。
+ZIP を展開し、`Stillroom-3.1.0` フォルダー内の `Stillroom.exe` を開きます。実行ファイルと、絵、音、アイコンなどが同じフォルダーに入っています。操作は同梱の `Guide.txt` にあります。
 
 ## ビルドする
 
@@ -26,7 +26,7 @@ GMP のバイナリと対応ソースは、Game IO の `.work/package/` にあ�
 
 ## 展開した ZIP を確かめる
 
-スクリプトは x64 PE のアイコン、版情報、Per-Monitor V2 マニフェスト、DLL のインポート、GMP の呼び出し先を確認します。実行ファイルの Cabal 依存をたどり、組み込んだライブラリーのライセンスを収めます。最後に ZIP を日本語と空白を含むパスへ展開し、作業ディレクトリと `PATH` を切り離して `Stillroom.exe --verify` を起動します。実機検査には Vulkan と音声デバイスを使える Windows が必要です。成功すると、`Stillroom-3.0.0-Windows-x64.zip`、SHA-256 ファイル、検査結果の `check.txt` のパスが表示されます。`check.txt` の最終行は `OK` です。
+スクリプトは x64 PE のアイコン、版情報、Per-Monitor V2 マニフェスト、DLL のインポート、GMP の呼び出し先を確認します。実行ファイルの Cabal 依存をたどり、組み込んだライブラリーのライセンスを収めます。最後に ZIP を日本語と空白を含むパスへ展開し、作業ディレクトリと `PATH` を切り離して `Stillroom.exe --verify` を起動します。実機検査には Vulkan と音声デバイスを使える Windows が必要です。成功すると、`Stillroom-3.1.0-Windows-x64.zip`、SHA-256 ファイル、検査結果の `check.txt` のパスが表示されます。`check.txt` の最終行は `OK` です。
 
 CI の `Windows build and laws` ジョブは `-RunChecks -SkipRuntimeCheck` を指定します。一つの Cabal ビルド先で配布用の実行ファイル、制作時の確認ツール、法則テストをコンパイルし、法則テスト、楽譜の分割再生と気候の検査、梱包の検査を実行します。`main` の CI が成功すると、Website ワークフローが同じコミットの `docs` を GitHub Pages に配備します。
 
@@ -40,4 +40,4 @@ Get-Content -LiteralPath (Join-Path $checkDirectory.FullName 'check.txt') -Tail 
 $run.ExitCode
 ```
 
-ZIP 内の `BUILD-INFO.json` でコンパイラー、DLL のインポート、Haskell の依存とライセンス、同梱した素材の SHA-256 を確認できます。`prints` の4枚の絵、`instrument` の4つの楽器音、`music/shore.wav` と `resources` の3ファイルが実行時に使う素材です。GMP を差し替える手順は同梱の `THIRD-PARTY-NOTICES.txt` にあります。
+ZIP 内の `BUILD-INFO.json` でコンパイラー、DLL のインポート、Haskell の依存とライセンス、同梱した素材の SHA-256 を確認できます。`prints` の4枚の絵、`instrument` の4つの楽器音、`music/shore.wav` と `resources/stillroom.ico` が実行時に使う素材です。GMP を差し替える手順は同梱の `THIRD-PARTY-NOTICES.txt` にあります。

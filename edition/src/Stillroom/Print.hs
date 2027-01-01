@@ -109,8 +109,8 @@ restore press@(Press _ _ _ jobs) window = do
       Just (_,_,result) -> readMVar result >>= either throwIO (const (pure ()))
       Nothing -> pure ()
 
-printAt :: Press -> (Int,Int) -> Window -> Float -> [OverlayBatch] -> IO Frame
-printAt press@(Press _ lens _ _) size@(w,h) window menu lettering = do
+printAt :: Press -> (Int,Int) -> Window -> [OverlayBatch] -> IO Frame
+printAt press@(Press _ lens _ _) size@(w,h) window controls = do
   let route = tide window line
       sky = light route
       scale = min (max (fromIntegral w/1600) (fromIntegral h/900)) (fromIntegral w/1060)
@@ -127,11 +127,11 @@ printAt press@(Press _ lens _ _) size@(w,h) window menu lettering = do
   (a,b) <- prepare press route (aspect window == Riding)
   let exposure = Exposure a b (Vec4 ((1600-width)/2) (-delta*0.46) width height)
         (v (seaAngle route) (openness window) (breeze route) (night sky))
-        (Vec4 (realToFrac (shower sky)) (delta*0.54) (realToFrac (grassX route)) menu)
+        (Vec4 (realToFrac (shower sky)) (delta*0.54) (realToFrac (grassX route)) 0)
         (v (hamletX route) (ferryX route) (ferryY route) (postX route))
         (bank (west route)) (bank (east route))
         (v (elevation sky) (azimuth sky) (grove sky) (rainTime route))
-  pure (Frame (Color 0.08 0.18 0.22 1) [] (screenBatch lens size exposure : lettering))
+  pure (Frame (Color 0.08 0.18 0.22 1) [] (screenBatch lens size exposure : controls))
 
 photograph :: Renderer -> (Int,Int) -> Frame -> FilePath -> IO ()
 photograph r (w,h) frame path =

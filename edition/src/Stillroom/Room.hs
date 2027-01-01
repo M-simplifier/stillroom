@@ -1,8 +1,9 @@
 -- | Ordered events, including focus changes, reach one reducer.
 -- Its only output is a new room and the effects requested by that input.
 module Stillroom.Room
-  ( Room, Effect(..), start, window, reduce, elapse, awake, desk, alpha
+  ( Room, Effect(..), start, window, reduce, elapse, awake, desk
   , remember, recall, cursor, checkpoint, volume, quiet, changed, gainOf, showTools, sleepMillis
+  , showLevel
   ) where
 
 import Data.Word (Word64)
@@ -10,24 +11,27 @@ import GameIO.Animation qualified as A
 import GameIO.Platform qualified as P
 import Stillroom.Window qualified as W
 import Stillroom.Desk qualified as D
-import Stillroom.Route (line, placeName)
 import Text.Read (readMaybe)
+
+-- Only a held slider survives the timeout. Neither a pointer nor a hint
+-- belongs in a bookmark.
+data Ink = Gone | Glimpse !D.View !Word64 | Adjusting deriving (Eq,Show)
 
 data Room = Room
   { window :: !W.Window
   , cursor :: !Integer
   , volume :: !Int
   , quiet :: !Bool
-  , pointer :: !(Maybe D.Point)
-  , timeout :: !Word64
+  , ink :: !Ink
+  , hot :: !(Maybe D.Target)
   , fullscreen :: !Bool
-  , dragging :: !Bool
+  , focused :: !Bool
   } deriving (Eq,Show)
 
 data Effect = Quit | Fullscreen | Grab Bool | Save deriving (Eq,Show)
 
 start :: Room
-start = Room (W.begin 0) 0 60 False Nothing 6400000000 False False
+start = Room (W.begin 0) 0 60 False (Glimpse D.Controls 3600000000) Nothing False True
 
 -- Save only durable choices. Transient interactions and focus cannot replay.
 checkpoint :: Integer -> Room -> Room
@@ -53,90 +57,123 @@ recall raw = case words raw of
       f <- number frame
       n <- number v
       muted <- readMaybe q
-      if n > 100 || t > 10^(19::Int) then Nothing else
-        Just start { window=W.begin t, cursor=f, volume=fromInteger n, quiet=muted }
+      if n > 100 || t > 10^(19::Int) then Nothing else do
+        -- Having travelled is enough to know the gesture. On later visits
+        -- let the bookmark fill the window, except for a hint about silence.
+        let restored = start {window=W.begin t, cursor=f, volume=fromInteger n, quiet=muted}
+        Just $ if t == 0 then restored
+               else if gainOf restored == 0 then showLevel restored
+               else hide restored
+
+showLevel :: Room -> Room
+showLevel r = r {ink=Glimpse D.LevelOnly 1350000000,hot=Nothing}
 
 gainOf :: Room -> Float
 gainOf r | quiet r = 0
          | otherwise = fromIntegral (volume r) * 0.01
 
-awake :: Room -> Bool
-awake r = W.aspect (window r) == W.Riding || not (W.settled (window r)) ||
-          (timeout r > 0 && timeout r < fade)
-
--- Wait for input while still. The only deadline on the desk is disappearing ink.
-sleepMillis :: Room -> Word64
-sleepMillis r | awake r = 0
-              | timeout r >= fade = 1 + (timeout r - fade) `div` 1000000
-              | otherwise = 60000
-
 fade :: Word64
-fade = 440000000
+fade = 360000000
+
+awake :: Room -> Bool
+awake r = W.aspect (window r)==W.Riding || not (W.settled (window r)) ||
+  case ink r of
+    Glimpse _ t -> t < fade
+    _ -> False
+
+sleepMillis :: Room -> Word64
+sleepMillis r = case ink r of
+  Glimpse _ t | t >= fade -> 1 + (t - fade) `div` 1000000
+  _ -> 60000
+
+shown :: Room -> D.View
+shown r = case ink r of
+  Gone -> D.Clear
+  Adjusting -> D.Controls
+  Glimpse v _ -> v
 
 showTools :: Room -> Bool
-showTools r = timeout r > 0 && W.aspect (window r)==W.Desk
+showTools r = shown r /= D.Clear
 
-alpha :: Room -> Float
-alpha r
-  | not (showTools r) = 0
-  | otherwise = realToFrac (A.applyEasing A.smoothstep (fromIntegral (timeout r) / fromIntegral fade))
+desk :: Room -> D.Desk
+desk r = D.Desk (shown r) (hot r) (volume r) (quiet r) (fullscreen r) opacity
+  where
+    opacity = case ink r of
+      Gone -> 0
+      Glimpse _ t | t < fade ->
+        realToFrac (A.applyEasing A.smoothstep (fromIntegral t / fromIntegral fade))
+      _ -> 1
 
-desk :: Room -> Bool -> D.Desk
-desk r ok = D.Desk (pointer r) (volume r) (quiet r) ok
-                   (placeName (W.tide (window r) line)) (alpha r)
-
+-- Moving across the sky costs no frames. Only changes to visible ink matter.
 changed :: Room -> Room -> Bool
-changed old new = window old /= window new || alpha old /= alpha new ||
-  (showTools new && (pointer old /= pointer new || volume old /= volume new || quiet old /= quiet new))
+changed old new = window old /= window new || desk old /= desk new
 
 elapse :: Word64 -> Room -> Room
-elapse dt r = r {window = W.advance dt (window r),
-                 timeout = if dragging r then timeout r else timeout r - min (timeout r) dt}
+elapse dt r =
+  let advanced = r {window=W.advance dt (window r)}
+  in case ink r of
+    Glimpse v t | dt < t -> advanced {ink=Glimpse v (t-dt)}
+                | otherwise -> hide advanced
+    _ -> advanced
+
+hide :: Room -> Room
+hide r = r {ink=Gone,hot=Nothing}
 
 reduce :: D.Point -> Room -> P.WindowEvent -> (Room,[Effect])
 reduce size r event = case event of
   P.CloseRequested -> (r, [Quit])
-  P.WindowFocusChanged False -> (hide r {window=W.act W.Leave pane}, release ++ [Save])
-  P.WindowResized w h | w<=0 || h<=0 -> (hide r {window=W.act W.Leave pane}, release ++ [Save])
-  P.WindowPointerCaptureLost -> (r {dragging=False},[Save | dragging r])
+  P.WindowFocusChanged False -> leave r {focused=False}
+  P.WindowFocusChanged True -> (r {focused=True},[])
+  P.WindowResized w h | w<=0 || h<=0 -> leave r
+  P.WindowResized{} | dragging -> (hide r,release ++ [Save])
+                    | otherwise -> (r {hot=Nothing},[])
+  P.WindowPointerCaptureLost | dragging -> (hide r,[Save])
+  _ | not (focused r) -> same
   P.WindowPointerButton P.PointerLeft True x y
-    | riding -> command D.Travel
-    | alpha r < 0.3 -> command D.Travel
-    | otherwise -> case D.select size (x,y) of
-        D.Volume n -> (set n (reveal r) {dragging=True,pointer=Just (x,y)},[Grab True])
-        other -> command other
-  P.WindowPointerButton P.PointerLeft False _ _ | dragging r ->
-    (r {dragging=False},[Grab False,Save])
+    | riding || D.strength (desk r) < 0.25 -> travel
+    | otherwise -> case D.select layout (shown r) (x,y) of
+        D.Volume n -> ((set n r) {ink=Adjusting,hot=Just D.Slider}, [Grab True])
+        D.Full -> full
+        D.Sound -> mute
+        D.Travel -> travel
+  P.WindowPointerButton P.PointerLeft False x y | dragging ->
+    (reveal (x,y) (set (D.levelAt layout x) r),[Grab False,Save])
   P.WindowKeyChanged key | P.keyDown key && not (P.keyRepeated key) ->
     case P.keyVirtual key of
-      0x1b | riding -> command D.Travel
-           | fullscreen r -> command D.Full
+      0x1b | riding -> travel
+           | fullscreen r -> full
            | otherwise -> (hide r,release)
-      0x20 -> command D.Travel
-      0x52 -> command D.Travel
+      0x20 -> travel
+      0x52 -> travel
       _ | riding -> same
-      0x7a -> command D.Full
-      0x4d -> command D.Sound
-      0x26 -> command (D.Volume (volume r+5))
-      0x28 -> command (D.Volume (volume r-5))
+      0x7a -> full
+      0x4d -> mute
+      0x26 -> adjust 5
+      0x28 -> adjust (-5)
       _ -> same
   _ | riding -> same
   P.WindowPointerMoved x y
-    | dragging r -> (set (D.levelAt size x) (reveal r) {pointer=Just (x,y)},[])
-    | otherwise -> ((reveal r){pointer=Just (x,y)},[])
-  P.WindowPointerWheel _ dy _ _ | dy /= 0 -> command (D.Volume (volume r + 5 * signum dy))
+    | dragging -> (set (D.levelAt layout x) r,[])
+    | W.settled pane && D.nearEdge layout (x,y) -> (reveal (x,y) r,[])
+    | otherwise -> (r {hot=Nothing},[])
+  P.WindowPointerWheel _ dy _ _ | dy /= 0 -> adjust (5 * signum dy)
   _ -> same
   where
+    layout = D.layout size
     pane = window r
     riding = W.aspect pane==W.Riding
+    dragging = ink r==Adjusting
     same = (r,[])
-    release = [Grab False | dragging r]
-    hide s = s {timeout=0,pointer=Nothing,dragging=False}
-    reveal s = s {timeout=3400000000}
+    release = [Grab False | dragging]
+    leave s = (hide s {window=W.act W.Leave pane},release ++ [Save])
+    travel = (hide r {window=W.act W.Click pane},release ++ [Save | riding])
+    full = (r {fullscreen=not (fullscreen r),hot=Nothing},[Fullscreen])
+    reveal p s = s {ink=Glimpse D.Controls 2100000000,hot=D.targetAt layout D.Controls p}
+    feedback s
+      | dragging = s
+      | hot r /= Nothing = s {ink=Glimpse D.Controls 2100000000}
+      | otherwise = showLevel s
     set n s = s {volume=max 0 (min 100 n), quiet=False}
-    command D.Travel = (hide r {window=W.act W.Click pane},release ++ [Save | riding])
-    command D.Sound
-      | volume r==0 = (set 45 (reveal r),[Save])
-      | otherwise = ((reveal r){quiet=not (quiet r)},[Save])
-    command D.Full = ((reveal r){fullscreen=not (fullscreen r)},[Fullscreen])
-    command (D.Volume n) = (set n (reveal r),[Save])
+    adjust n = (feedback (set (volume r+n) r),[Save])
+    mute | volume r==0 = (feedback (set 45 r),[Save])
+         | otherwise = (feedback r {quiet=not (quiet r)},[Save])

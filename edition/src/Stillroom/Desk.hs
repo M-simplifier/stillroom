@@ -1,146 +1,68 @@
--- | One description of the controls drives lettering, hit testing and hints.
+-- | The empty part of the window has one action. Only the controls
+-- actually on the glass can intercept it. Coordinates are client pixels.
 module Stillroom.Desk
-  ( Type, withType, Command(..), Point, Desk(..), select, typeset
-  , characters, levelAt
+  ( Point, Layout, layout, scale, baseline, seal, speaker, track, corners
+  , View(..), Target(..), Command(..), Desk(..)
+  , nearEdge, targetAt, select, levelAt
   ) where
 
-import Data.ByteString qualified as BS
-import Data.List (find)
-import GameIO.Graphics
-import GameIO.Text qualified as Text
-import GameIO.Text.Atlas qualified as Atlas
-import GameIO.Text.Render qualified as Ink
+type Point = (Int, Int)
+data View = Clear | LevelOnly | Controls deriving (Eq, Show)
+data Target = Loudspeaker | Slider | Screen deriving (Eq, Show)
+data Command = Travel | Sound | Full | Volume Int deriving (Eq, Show)
 
-type Point = (Int,Int)
-type Type = Ink.AtlasTexture
-
-data Command = Travel | Sound | Full | Volume Int deriving (Eq,Show)
 data Desk = Desk
-  { mouse :: !(Maybe Point)
+  { view :: !View
+  , hover :: !(Maybe Target)
   , gain :: !Int
   , silent :: !Bool
-  , available :: !Bool
-  , location :: !String
+  , expanded :: !Bool
   , strength :: !Float
+  } deriving (Eq, Show)
+
+-- The stamp in the left corner is a hint. It has no hit box of its own.
+-- The four measurements on the right place both the ink and the hot areas.
+data Layout = Layout
+  { scale :: !Float
+  , baseline :: !Float
+  , seal :: !Float
+  , speaker :: !Float
+  , track :: !(Float,Float)
+  , corners :: !Float
   }
 
-characters :: String
-characters = "STILLROOM 0123456789.%窓をひらく音を消す聴全画面が使えません" ++
-  "潮待ち線雨の入江月渡し青群島朝水路"
-
-withType :: Renderer -> FilePath -> (Type -> IO a) -> IO a
-withType renderer path use = do
-  font <- either (fail . show) pure . Text.decodeFontFace 0 =<< BS.readFile path
-  px <- maybe (fail "invalid type size") pure (Text.pixelSize 44)
-  atlas <- either (fail . show) pure (Atlas.buildAtlas 1024 font px characters)
-  Ink.withAtlasTexture renderer atlas use
-
-data Region = Region Command Float Float Float Float
-
--- All controls are in device pixels, with a common baseline. Avoid hidden
--- click targets when the palette is gone.
-palette :: Point -> (Float,Float,Float,[Region])
-palette (w,h) = (s,left,b,buttons)
+layout :: Point -> Layout
+layout (width,height) = Layout s y (pad+22*s) (end-174*s) (end-145*s,end-57*s) end
   where
-    wide = fromIntegral w
-    tall = fromIntegral h
-    s = min (wide / 750) (max 0.79 (min 2 (min (wide/1230) (tall/680))))
-    left = wide * 0.047
-    right = wide - left
-    b = tall - max (53*s) (0.092*tall)
-    area cmd x len = Region cmd (right-x*s) b (len*s) (48*s)
-    buttons =
-      [ area Travel 80 160, area Full 200 48
-      , area Sound 365 44, area (Volume 0) 284 102 ]
+    w = fromIntegral width
+    h = fromIntegral height
+    s = max 0.92 (min 2.5 (min (w / 1160) (h / 652)))
+    pad = 28*s
+    y = h - 43*s
+    end = w - pad - 22*s
 
-inside :: Point -> Region -> Bool
-inside (px,py) (Region _ x y w h) = abs (fromIntegral px-x) <= w/2 && abs (fromIntegral py-y) <= h/2
+nearEdge :: Layout -> Point -> Bool
+nearEdge l (_,py) = fromIntegral py >= baseline l - 37*scale l
 
-select :: Point -> Point -> Command
-select size point@(px,_) =
-  case find (inside point) regions of
-    Nothing -> Travel
-    Just (Region (Volume _) _ _ _ _) -> Volume (levelAt size px)
-    Just (Region cmd _ _ _ _) -> cmd
-  where (_,_,_,regions) = palette size
-
-levelAt :: Point -> Int -> Int
-levelAt size px = max 0 (min 100 (round ((fromIntegral px-x)*100/(90*s) + 50)))
-  where (s,l,_,_) = palette size
-        x = fromIntegral (fst size) - l - 284*s
-
--- The same small vocabulary draws the transport and the hover border.
-type Pen = [(Float,Float)]
-
-edge :: Float -> PointF -> PointF -> Pen
-edge thickness (x,y) (u,v) =
-  [(x-a,y+b),(u-a,v+b),(x+a,y-b),(u-a,v+b),(u+a,v-b),(x+a,y-b)]
+targetAt :: Layout -> View -> Point -> Maybe Target
+targetAt l shown (px,py)
+  | shown == Clear || abs (fromIntegral py - baseline l) > 22*s = Nothing
+  | abs (x - speaker l) <= 22*s = Just Loudspeaker
+  | x >= a - 6*s && x <= b + 6*s = Just Slider
+  | shown == Controls && abs (x - corners l) <= 22*s = Just Screen
+  | otherwise = Nothing
   where
-    k = thickness / (2*max 0.001 (sqrt ((x-u)*(x-u)+(y-v)*(y-v))))
-    a = (v-y)*k
-    b = (u-x)*k
+    s = scale l
+    x = fromIntegral px
+    (a,b) = track l
 
-type PointF = (Float,Float)
+select :: Layout -> View -> Point -> Command
+select l shown p = case targetAt l shown p of
+  Nothing -> Travel
+  Just Loudspeaker -> Sound
+  Just Slider -> Volume (levelAt l (fst p))
+  Just Screen -> Full
 
-stroke :: Float -> Pen -> Pen
-stroke k ps = concat (zipWith (edge k) ps (drop 1 ps))
-
-circle :: Float -> Float -> Float -> Pen
-circle x y r = [(x+r*cos a,y+r*sin a) | i <- [0..32::Int], let a=fromIntegral i*pi/16]
-
-dot :: Float -> Float -> Float -> Pen
-dot x y r = concat (zipWith (\a b -> [(x,y),a,b]) arc (drop 1 arc))
-  where arc = circle x y r
-
-icon :: Command -> Desk -> Pen
-icon Travel _ = stroke 1.5 [(40,0),(57,0)] ++ stroke 1.5 [(51,-6),(57,0),(51,6)] ++ stroke 1.1 rim
-  where
-    semi x a = [(x+22*cos t,22*sin t) | i <- [0..32::Int], let t=a+fromIntegral i*pi/32]
-    rim = semi 56 (-pi/2) ++ semi (-56) (pi/2) ++ [(56,-22)]
-icon Sound d = stroke 1.7 [(-10,-3),(-6,-3),(-1,-8),(-1,8),(-6,3),(-10,3),(-10,-3)] ++
-  if silent d || gain d == 0 || not (available d)
-  then stroke 1.6 [(3,-3),(10,4)] ++ stroke 1.6 [(10,-3),(3,4)]
-  else concat [stroke 1.55 [(r*cos a,r*sin a) | i <- [-5..5::Int], let a=fromIntegral i*0.15] | r <- [5,10]]
-icon Full _ = concat [stroke 1.55 [(a*3,b*8),(a*10,b*8),(a*10,b*2)] | a <- [-1,1], b <- [-1,1]]
-icon _ _ = []
-
-typeset :: Type -> Point -> Desk -> [OverlayBatch]
-typeset font size desk
-  | strength desk <= 0 = []
-  | otherwise = brand ++ concatMap render controls
-  where
-    (s,left,b,controls) = palette size
-    white a = Color 1 0.985 0.90 (strength desk * a)
-    ink value x y points = OverlayBatch Nothing
-      [Vertex (x+dx*s) (y+dy*s) 0 0 0 (white value) | (dx,dy) <- points]
-    text a x y height spacing label =
-      case Ink.atlasTextBatch font (realToFrac x) (realToFrac y)
-               (realToFrac (height*s)/44) (spacing*44/realToFrac height) (white a) label of
-        Left _ -> []
-        Right (_,batch) -> [batch]
-    hot region = maybe False (\p -> inside p region) (mouse desk)
-    near cmd = any (\r@(Region action _ _ _ _) -> cmd==action && hot r) controls
-    brand = [ink 0.96 (left+19*s) b emblem] ++
-            text 0.90 (left+58*s) (b-9*s) 10.5 3.7 "STILLROOM" ++
-            text 1 (left+57*s) (b+19*s) 20.6 4.2 (location desk)
-    emblem = stroke 1.45 [(14*cos t,-14*sin t-2) | i <- [0..32::Int],let t=fromIntegral i*pi/32] ++
-             concat [stroke 1.45 [(-w,y),(w,y)] | (w,y) <- [(20,1),(14,7),(7,13)]]
-    render region@(Region action x y _ _) =
-      let bright = if hot region then 1 else 0.88
-          note t = text 1 (x-19*s) (y-35*s) 12 0.9 t
-      in case action of
-        Travel -> ink bright x y (icon Travel desk) :
-                  text 1 (x-50*s) (y+5*s) 14.6 1.55 "窓をひらく"
-        Volume _ ->
-          let level = if silent desk || not (available desk) then 0 else fromIntegral (gain desk)/100
-              end = 90*level - 45
-              label | not (available desk) = "音が使えません"
-                    | hot region = show (gain desk) ++ "%"
-                    | near Sound = if silent desk || gain desk == 0 then "音を聴く" else "音を消す"
-                    | otherwise = ""
-          in [ink 0.46 x y (edge 1.2 (-45,0) (45,0)),ink 0.98 x y (edge 1.8 (-45,0) (end,0) ++ dot end 0 3.7)] ++
-             text 0.91 (x-45*s) (y-21*s) 11.8 1.25 label
-        _ -> [ink bright x y (icon action desk)] ++
-             (if not (hot region) then [] else case action of
-               Full -> note "全画面"
-               _ -> [])
+levelAt :: Layout -> Int -> Int
+levelAt l px = max 0 (min 100 (round ((fromIntegral px - a) * 100 / (b-a))))
+  where (a,b) = track l

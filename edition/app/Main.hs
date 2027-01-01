@@ -5,9 +5,10 @@ import Control.Concurrent (threadDelay)
 import Control.Exception
 import Control.Monad (foldM, forM_, unless, when, void)
 import Data.IORef
+import Data.Int (Int32)
 import Data.List (isInfixOf)
 import Data.Word (Word32, Word64)
-import Foreign.Ptr (Ptr, nullPtr)
+import Foreign.Ptr (Ptr, nullPtr, wordPtrToPtr)
 import Foreign.C.String (CWString, withCWString)
 import GHC.Clock (getMonotonicTimeNSec)
 import GameIO.Graphics qualified as G
@@ -15,6 +16,7 @@ import GameIO.Platform qualified as P
 import GameIO.Platform.Borderless (withBorderlessToggle)
 import GameIO.Platform.Icon (withWindowIcon)
 import Stillroom.Desk qualified as D
+import Stillroom.Ink qualified as Ink
 import Stillroom.Listening qualified as L
 import Stillroom.Window qualified as W
 import Stillroom.Room qualified as R
@@ -33,8 +35,22 @@ foreign import ccall safe "MsgWaitForMultipleObjectsEx"
 foreign import ccall safe "MessageBoxW"
   messageBox :: Ptr () -> CWString -> CWString -> Word32 -> IO Int
 
+-- Each HGIO window owns its class. The system hand belongs only to the
+-- picture, leaving the frame, borders and other applications untouched.
+foreign import ccall safe "LoadCursorW"
+  loadCursor :: Ptr () -> Ptr () -> IO (Ptr ())
+foreign import ccall safe "SetClassLongPtrW"
+  classPointer :: Ptr () -> Int32 -> Ptr () -> IO (Ptr ())
+
+withHand :: P.Window -> IO a -> IO a
+withHand win action = do
+  hwnd <- P.nativeWindowHandle win
+  hand <- loadCursor nullPtr (wordPtrToPtr 32649) -- IDC_HAND
+  let replace = classPointer hwnd (-12) -- GCLP_HCURSOR
+  if hand == nullPtr then action else bracket (replace hand) replace (const action)
+
 data Assets = Assets FilePath FilePath FilePath
-data Stage = Stage !G.Renderer !Print.Press !D.Type
+data Stage = Stage !G.Renderer !Print.Press !Ink.Brush
 data Run = Everyday | Verify FilePath
 
 main :: IO ()
@@ -64,14 +80,13 @@ main = do
         void (messageBox nullPtr s title 0x10)
 
 withStage :: Assets -> G.Renderer -> (Stage -> IO a) -> IO a
-withStage (Assets prints _ ui) r use =
+withStage (Assets prints _ _) r use =
   Print.withPress r (prints </>) $ \press ->
-  D.withType r (ui </> "NotoSansJP.otf") $ \font ->
-    use (Stage r press font)
+  Ink.withBrush r $ \brush -> use (Stage r press brush)
 
 frame :: Stage -> D.Point -> Bool -> R.Room -> IO G.Frame
-frame (Stage _ press font) size ok r =
-  Print.printAt press size (R.window r) (R.alpha r) (D.typeset font size (R.desk r ok))
+frame (Stage _ press brush) size ok r =
+  Print.printAt press size (R.window r) (Ink.overlay brush (D.layout size) ok (R.desk r))
 
 proofs :: Assets -> FilePath -> IO ()
 proofs a folder = do
@@ -85,12 +100,25 @@ proofs a folder = do
         ride = toggle R.start
         point = tick 4789000000 ride
         closed = tick 600000000 (toggle point)
-        shot name wh r = frame stage wh True r >>= \f -> Print.photograph renderer wh f (folder </> name <.> "png")
+        snap ok name wh r = frame stage wh ok r >>= \f -> Print.photograph renderer wh f (folder </> name <.> "png")
+        shot = snap True
+        act r e = fst (R.reduce size r e)
+        clear = tick 5000000000 R.start
+        night = tick 600000000 (toggle (tick 130000000000 ride))
+        edge r = act r (P.WindowPointerMoved 1136 740)
+        button = P.WindowPointerButton P.PointerLeft True
     shot "desk" size R.start
+    shot "clear" size clear
+    shot "edge" size (edge clear)
+    shot "level" size (act clear (P.WindowPointerWheel 0 120 450 240))
+    shot "mute" size (act (edge clear) (button 1136 740))
+    shot "full" size (act R.start (button 1347 740))
+    snap False "silent" size R.start
     shot "sun" size point
     shot "paper" size closed
     shot "rain" size (tick 56000000000 ride)
     shot "moon" size (tick 130000000000 ride)
+    shot "night" size (edge night)
     shot "harbour" size (tick 345000000000 ride)
     shot "bridge" size (tick 121000000000 ride)
     shot "pier" size (tick 758000000000 ride)
@@ -145,7 +173,7 @@ run mode a@(Assets _ _ ui) = do
     Verify dir -> do
       createDirectoryIfMissing True dir
       pure (dir </> "check.position",P.withWindowVisibility False)
-  initial <- case mode of
+  bookmark <- case mode of
     Verify _ -> pure R.start
     Everyday -> do
       current <- doesFileExist path
@@ -154,14 +182,18 @@ run mode a@(Assets _ _ ui) = do
         readRoom (old </> "window")
   let config = P.WindowConfig "Stillroom" 1200 675
   openWindow config $ \win ->
+    withHand win $
     withWindowIcon win (ui </> "stillroom.ico") $
     withBorderlessToggle win $ \toggle ->
     G.withRenderer win $ \renderer ->
     withStage a renderer $ \stage@(Stage _ press _) -> do
-     Print.restore press (R.window initial)
-     withSound a initial $ \deck -> do
+     Print.restore press (R.window bookmark)
+     withSound a bookmark $ \deck -> do
       P.setWindowMinimumSize win 640 360
-      let note msg = case mode of
+      let initial = case deck of
+            Nothing | not (R.showTools bookmark) -> R.showLevel bookmark
+            _ -> bookmark
+          note msg = case mode of
             Verify dir -> appendFile (dir </> "check.txt") (msg ++ "\n")
             Everyday -> pure ()
           health = case deck of Nothing -> pure "no audio"; Just track -> L.audioHealth track
@@ -266,7 +298,10 @@ run mode a@(Assets _ _ ui) = do
             P.WindowPointerButton P.PointerLeft True _ _ -> True
             _ -> False
           click = P.WindowPointerButton P.PointerLeft True 302 128
-          trial = [(200000000,click),(1750000000,click),(1980000000,click)
-                  ,(2650000000,P.WindowFocusChanged False),(4820000000,click)
-                  ,(5700000000,click),(6300000000,P.CloseRequested)]
+          trial = [(100000000,P.WindowPointerMoved 968 631)
+                  ,(200000000,click),(1750000000,click),(1980000000,click)
+                  ,(2650000000,P.WindowFocusChanged False)
+                  ,(4700000000,P.WindowFocusChanged True),(4820000000,click)
+                  ,(5700000000,click),(6160000000,P.WindowPointerWheel 0 120 450 240)
+                  ,(6220000000,P.WindowPointerMoved 968 631),(6300000000,P.CloseRequested)]
       loop epoch initial size0 True 0 0 (case mode of Everyday -> []; Verify _ -> trial)
