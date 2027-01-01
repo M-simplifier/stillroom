@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name: stillroom
-version: 3.0.0
+version: 3.1.0
 synopsis: A piano and the view from a railway window
 build-type: Simple
 license: MIT
@@ -18,8 +18,8 @@ executable stillroom
   hs-source-dirs: app, src, press
   main-is: Main.hs
   other-modules:
-    Stillroom.Window, Stillroom.Route, Stillroom.Listening,
-    Stillroom.Light, Stillroom.Print, Stillroom.Desk, Stillroom.Room,
+    Stillroom.Window, Stillroom.Route, Stillroom.Listening, Stillroom.Presentation,
+    Stillroom.Light, Stillroom.Print, Stillroom.Desk, Stillroom.Ink, Stillroom.Room,
     Stillroom.Score, Stillroom.Score.Writing, Islands, Canvas
   ghc-options: -with-rtsopts=-N2 -optl-mwindows
   extra-libraries: user32, kernel32
@@ -31,7 +31,7 @@ test-suite laws
   type: exitcode-stdio-1.0
   hs-source-dirs: test, src
   main-is: Laws.hs
-  other-modules: Stillroom.Window, Stillroom.Route, Stillroom.Room, Stillroom.Desk
+  other-modules: Stillroom.Window, Stillroom.Route, Stillroom.Room, Stillroom.Desk, Stillroom.Presentation
 
 executable listen-check
   import: checked

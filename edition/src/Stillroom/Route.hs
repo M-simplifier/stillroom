@@ -1,7 +1,7 @@
 -- | A score in geographical time. The same coordinate determines both
 -- the arrangement in the headphones and the light on the coast.
 module Stillroom.Route
-  ( Route(..), Island(..), Weather(..), line, mood, placeName, keyAt ) where
+  ( Route(..), Island(..), Weather(..), line, mood, keyAt ) where
 
 import Data.Bits (shiftR, xor)
 import Data.Fixed (mod')
@@ -28,15 +28,6 @@ data Route = Route
 
 mood :: Route -> (Float, Float, Float)
 mood r = (realToFrac (night w),realToFrac (shower w),realToFrac (grove w))
-  where w = light r
-
-placeName :: Route -> String
-placeName r
-  | shower w > 0.45 = "雨の入江"
-  | night w > 0.6 = "月の渡し"
-  | elevation w > 0.5 = "青の群島"
-  | azimuth w < 0 = "朝の水路"
-  | otherwise = "潮待ち線"
   where w = light r
 
 -- Random access, including across a checkpoint. No history of the islands

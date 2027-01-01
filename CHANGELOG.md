@@ -1,5 +1,11 @@
 # Releases
 
+## [3.1.0](https://github.com/M-simplifier/stillroom/releases/tag/v3.1.0)
+
+Click the picture to travel. Click anywhere to stop. Move to the bottom edge to see the speaker, volume slider and full screen control. No text appears over the view, and showing the controls leaves the rest of the picture at its original brightness. After your first ride, the next launch goes straight to the view, with a brief sound indicator if the room is silent.
+
+Close 3.0 before starting 3.1. Both versions use the same bookmark. The keyboard shortcuts are unchanged.
+
 ## [3.0.0](https://github.com/M-simplifier/stillroom/releases/tag/v3.0.0)
 
 Twelve island studies now grow into a changing coast. Daylight and showers follow the time spent riding. A passing train crosses the viaduct and the ferry follows the swell.

@@ -1,4 +1,4 @@
-Stillroom 3.0.0 includes these MIT-licensed Haskell libraries.
+Stillroom 3.1.0 includes these MIT-licensed Haskell libraries.
 
 Haskell Game IO 0.4.4.0, by Masaya Shirasawa and contributors
   licenses/Haskell-Game-IO-LICENSE.txt and licenses/audio-codecs.txt
@@ -15,7 +15,6 @@ Utsuroi 0.2.4.0, by Masaya Shirasawa
 
 The packaging audit is adapted from the Haskell Game IO Windows packager.
 
-Noto Sans JP is distributed with its SIL Open Font License in resources/OFL.txt.
 The Haskell libraries, GHC RTS, MinGW-w64, LLVM compiler runtime and libffi
 notices are in licenses/. BUILD-INFO.json lists the bundled dependency notices.
 

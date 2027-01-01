@@ -197,5 +197,5 @@ expose base near far details layout clock weather shifts first second sun = Frag
       drops = S.branch (Compare Greater rain 0.001) (drizzle p (S.w season)) 0
       shade = S.smoothstep 0.69 1 (S.y InterpolatedUV)
       grain = (tooth-0.5)*0.030
-      baseShade = 1 - shade * (0.09*(1-open) + 0.38*S.w air)
+      baseShade = 1 - shade * (0.09*(1-open))
   in S.rgba (S.scale baseShade illumination + S.splat (grain + open*rain*drops)) 1

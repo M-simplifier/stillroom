@@ -23,6 +23,6 @@ main = do
       forM_ sections $ \seconds -> forM_ [0..10*rate-1] $ \n -> do
         let ns = seconds*1000000000 + n*1000000000 `div` rate
             window = advance (fromIntegral ns) (act Click (begin 0))
-        frame <- printAt press (width,height) window 0 []
+        frame <- printAt press (width,height) window []
         G.FramePixels _ _ pixels <- G.renderOffscreenReadback r [G.RenderPass target frame] target
         BS.hPut stdout pixels

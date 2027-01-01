@@ -5,9 +5,10 @@ import Control.Concurrent (threadDelay)
 import Control.Exception
 import Control.Monad (foldM, forM_, unless, when, void)
 import Data.IORef
+import Data.Int (Int32)
 import Data.List (isInfixOf)
 import Data.Word (Word32, Word64)
-import Foreign.Ptr (Ptr, nullPtr)
+import Foreign.Ptr (Ptr, nullPtr, wordPtrToPtr)
 import Foreign.C.String (CWString, withCWString)
 import GHC.Clock (getMonotonicTimeNSec)
 import GameIO.Graphics qualified as G
@@ -15,10 +16,12 @@ import GameIO.Platform qualified as P
 import GameIO.Platform.Borderless (withBorderlessToggle)
 import GameIO.Platform.Icon (withWindowIcon)
 import Stillroom.Desk qualified as D
+import Stillroom.Ink qualified as Ink
 import Stillroom.Listening qualified as L
 import Stillroom.Window qualified as W
 import Stillroom.Room qualified as R
 import Stillroom.Print qualified as Print
+import Stillroom.Presentation qualified as Screen
 import System.Directory
 import System.Environment
 import System.FilePath
@@ -33,8 +36,22 @@ foreign import ccall safe "MsgWaitForMultipleObjectsEx"
 foreign import ccall safe "MessageBoxW"
   messageBox :: Ptr () -> CWString -> CWString -> Word32 -> IO Int
 
+-- Each HGIO window owns its class. The system hand belongs only to the
+-- picture, leaving the frame, borders and other applications untouched.
+foreign import ccall safe "LoadCursorW"
+  loadCursor :: Ptr () -> Ptr () -> IO (Ptr ())
+foreign import ccall safe "SetClassLongPtrW"
+  classPointer :: Ptr () -> Int32 -> Ptr () -> IO (Ptr ())
+
+withHand :: P.Window -> IO a -> IO a
+withHand win action = do
+  hwnd <- P.nativeWindowHandle win
+  hand <- loadCursor nullPtr (wordPtrToPtr 32649) -- IDC_HAND
+  let replace = classPointer hwnd (-12) -- GCLP_HCURSOR
+  if hand == nullPtr then action else bracket (replace hand) replace (const action)
+
 data Assets = Assets FilePath FilePath FilePath
-data Stage = Stage !G.Renderer !Print.Press !D.Type
+data Stage = Stage !G.Renderer !Print.Press !Ink.Brush
 data Run = Everyday | Verify FilePath
 
 main :: IO ()
@@ -64,14 +81,13 @@ main = do
         void (messageBox nullPtr s title 0x10)
 
 withStage :: Assets -> G.Renderer -> (Stage -> IO a) -> IO a
-withStage (Assets prints _ ui) r use =
+withStage (Assets prints _ _) r use =
   Print.withPress r (prints </>) $ \press ->
-  D.withType r (ui </> "NotoSansJP.otf") $ \font ->
-    use (Stage r press font)
+  Ink.withBrush r $ \brush -> use (Stage r press brush)
 
 frame :: Stage -> D.Point -> Bool -> R.Room -> IO G.Frame
-frame (Stage _ press font) size ok r =
-  Print.printAt press size (R.window r) (R.alpha r) (D.typeset font size (R.desk r ok))
+frame (Stage _ press brush) size ok r =
+  Print.printAt press size (R.window r) (Ink.overlay brush (D.layout size) ok (R.desk r))
 
 proofs :: Assets -> FilePath -> IO ()
 proofs a folder = do
@@ -85,12 +101,25 @@ proofs a folder = do
         ride = toggle R.start
         point = tick 4789000000 ride
         closed = tick 600000000 (toggle point)
-        shot name wh r = frame stage wh True r >>= \f -> Print.photograph renderer wh f (folder </> name <.> "png")
+        snap ok name wh r = frame stage wh ok r >>= \f -> Print.photograph renderer wh f (folder </> name <.> "png")
+        shot = snap True
+        act r e = fst (R.reduce size r e)
+        clear = tick 5000000000 R.start
+        night = tick 600000000 (toggle (tick 130000000000 ride))
+        edge r = act r (P.WindowPointerMoved 1136 740)
+        button = P.WindowPointerButton P.PointerLeft True
     shot "desk" size R.start
+    shot "clear" size clear
+    shot "edge" size (edge clear)
+    shot "level" size (act clear (P.WindowPointerWheel 0 120 450 240))
+    shot "mute" size (act (edge clear) (button 1136 740))
+    shot "full" size (act R.start (button 1347 740))
+    snap False "silent" size R.start
     shot "sun" size point
     shot "paper" size closed
     shot "rain" size (tick 56000000000 ride)
     shot "moon" size (tick 130000000000 ride)
+    shot "night" size (edge night)
     shot "harbour" size (tick 345000000000 ride)
     shot "bridge" size (tick 121000000000 ride)
     shot "pier" size (tick 758000000000 ride)
@@ -145,23 +174,27 @@ run mode a@(Assets _ _ ui) = do
     Verify dir -> do
       createDirectoryIfMissing True dir
       pure (dir </> "check.position",P.withWindowVisibility False)
-  initial <- case mode of
+  bookmark <- case mode of
     Verify _ -> pure R.start
     Everyday -> do
       current <- doesFileExist path
-      if current then readRoom path else do
+      R.awaitFocus <$> if current then readRoom path else do
         old <- getXdgDirectory XdgData "Stillroom/2"
         readRoom (old </> "window")
   let config = P.WindowConfig "Stillroom" 1200 675
   openWindow config $ \win ->
+    withHand win $
     withWindowIcon win (ui </> "stillroom.ico") $
     withBorderlessToggle win $ \toggle ->
     G.withRenderer win $ \renderer ->
     withStage a renderer $ \stage@(Stage _ press _) -> do
-     Print.restore press (R.window initial)
-     withSound a initial $ \deck -> do
+     Print.restore press (R.window bookmark)
+     withSound a bookmark $ \deck -> do
       P.setWindowMinimumSize win 640 360
-      let note msg = case mode of
+      let initial = case deck of
+            Nothing | not (R.showTools bookmark) -> R.showLevel bookmark
+            _ -> bookmark
+          note msg = case mode of
             Verify dir -> appendFile (dir </> "check.txt") (msg ++ "\n")
             Everyday -> pure ()
           health = case deck of Nothing -> pure "no audio"; Just track -> L.audioHealth track
@@ -179,10 +212,10 @@ run mode a@(Assets _ _ ui) = do
             R.Fullscreen -> toggle
             R.Save -> void (save r)
             R.Quit -> pure ()
-          dispatch size (r,stop) event
+          dispatch presented size (r,stop) event
             | stop = pure (r,True)
             | otherwise = do
-              let (next,tasks) = R.reduce size r event
+              let (next,tasks) = R.reduceOn presented size r event
               mapM_ (control next) tasks
               pure (next,R.Quit `elem` tasks)
       case mode of
@@ -192,13 +225,15 @@ run mode a@(Assets _ _ ui) = do
       mix initial
       lastSave <- newIORef 0
       epoch <- getMonotonicTimeNSec
-      let loop :: Word64 -> R.Room -> D.Point -> Bool -> Int -> Int -> [(Word64,P.WindowEvent)] -> IO ()
-          loop previous before oldSize dirty !count !idle script = do
+      let loop :: Word64 -> R.Room -> Screen.Surface -> Int -> Int -> [(Word64,P.WindowEvent)] -> IO ()
+          loop previous before surface !count !idle script = do
             raw <- P.pollWindowEventsStamped win
             now <- getMonotonicTimeNSec
             let elapsed = now-epoch
                 (due,later) = span ((<=elapsed) . fst) script
                 real = case mode of Everyday -> raw; Verify _ -> []
+                oldSize = Screen.bounds surface
+                visibleAt = Screen.visibleAt surface
                 -- Use host event stamps in dispatch order. Bad or old stamps
                 -- must neither rewind the room nor exceed this sample.
                 handleEvent (r,stop,stamp,bounds) event = do
@@ -206,13 +241,13 @@ run mode a@(Assets _ _ ui) = do
                   let dims = case P.windowEvent event of
                         P.WindowResized x y | x>0 && y>0 -> (x,y)
                         _ -> bounds
-                  (s,done) <- dispatch dims (R.elapse (at-stamp) r,stop) (P.windowEvent event)
+                  (s,done) <- dispatch (visibleAt dims) dims (R.elapse (at-stamp) r,stop) (P.windowEvent event)
                   pure (s,done,at,dims)
             (mid,stop,stamp,currentSize) <- foldM handleEvent (before,False,previous,oldSize) real
-            (room,quit) <- foldM (dispatch currentSize) (R.elapse (now-stamp) mid,stop) (map snd due)
+            (room,quit) <- foldM (dispatch (visibleAt currentSize) currentSize) (R.elapse (now-stamp) mid,stop) (map snd due)
             size@(w,h) <- P.windowFramebufferSize win
             let riding = W.aspect (R.window room)==W.Riding
-                redraw = dirty || size/=oldSize || R.changed before room ||
+                redraw = Screen.pending surface || size/=oldSize || R.changed before room ||
                          not (null due) || any invalidate real
                 visible = w>0 && h>0
                 paint = redraw && visible && not quit
@@ -226,11 +261,11 @@ run mode a@(Assets _ _ ui) = do
               writeIORef lastSave elapsed
             when (R.window before /= R.window room
                   || R.gainOf room /= R.gainOf before) (mix room)
-            pending <- if paint then do
+            next <- if paint then do
               ok <- if R.showTools room then soundOK else pure False
               status <- frame stage size ok room >>= G.renderFrame renderer
-              pure (status /= G.FramePresented && status /= G.FrameMinimized)
-              else pure False
+              pure (Screen.afterFrame surface size (R.targets room) status)
+              else pure (if visible then surface else Screen.afterFrame surface size D.Clear G.FrameMinimized)
             unless (null due) $ do
               status <- health
               note (show elapsed ++ " " ++ show (map snd due) ++ " " ++ show (R.window room) ++ " " ++ status)
@@ -249,7 +284,7 @@ run mode a@(Assets _ _ ui) = do
               else do
                 end <- getMonotonicTimeNSec
                 let cost = end-now
-                    busy = (R.awake room && visible) || pending
+                    busy = (R.awake room && visible) || Screen.pending next
                 if busy
                   then when (cost < 16666667) (threadDelay (fromIntegral ((16666667-cost) `div` 1000)))
                   else do
@@ -259,14 +294,17 @@ run mode a@(Assets _ _ ui) = do
                     case mode of
                       Everyday -> void (waitForInput 0 nullPtr (fromIntegral (max 1 timeout)) 0x04ff 4)
                       Verify _ -> threadDelay (fromIntegral timeout*1000)
-                loop now room size pending (if paint then count+1 else count) idles later
+                loop now room next (if paint then count+1 else count) idles later
           invalidate e = case P.windowEvent e of
             P.WindowResized{} -> True
             P.WindowFocusChanged{} -> True
             P.WindowPointerButton P.PointerLeft True _ _ -> True
             _ -> False
           click = P.WindowPointerButton P.PointerLeft True 302 128
-          trial = [(200000000,click),(1750000000,click),(1980000000,click)
-                  ,(2650000000,P.WindowFocusChanged False),(4820000000,click)
-                  ,(5700000000,click),(6300000000,P.CloseRequested)]
-      loop epoch initial size0 True 0 0 (case mode of Everyday -> []; Verify _ -> trial)
+          trial = [(100000000,P.WindowPointerMoved 968 631)
+                  ,(200000000,click),(1750000000,click),(1980000000,click)
+                  ,(2650000000,P.WindowFocusChanged False)
+                  ,(4700000000,P.WindowFocusChanged True),(4820000000,click)
+                  ,(5700000000,click),(6160000000,P.WindowPointerWheel 0 120 450 240)
+                  ,(6220000000,P.WindowPointerMoved 968 631),(6300000000,P.CloseRequested)]
+      loop epoch initial (Screen.initial size0) 0 0 (case mode of Everyday -> []; Verify _ -> trial)

@@ -1,4 +1,4 @@
-Stillroom 3.0  /  潮待ち線
+Stillroom 3.1  /  潮待ち線
 
 フォルダーごと展開して Stillroom.exe を開きます。
 ピアノが流れ、少し待つと画面には一枚の絵が残ります。
@@ -8,8 +8,10 @@ Stillroom 3.0  /  潮待ち線
 もう一度クリックすると、その場所で景色が止まります。
 音楽は続きます。別のアプリに移っても、列車は止まります。
 
-作業中にマウスを動かすと、下に操作が現れます。
-音量はホイールでも変えられます。旅の途中はどこを押しても戻れます。
+作業中にポインターを絵の下端へ動かすと、右下に音量と全画面の印が出ます。
+スピーカーを押すと消音。音量はつまみかホイールで変えられます。
+スピーカーの横に「!」が出たら、音声出力を確認し、アプリを開き直してください。
+旅の途中は絵のどこを押しても戻れます。
 
 Space または R   窓をひらく、閉じる
 Esc              作業に戻る、全画面を終える、操作を隠す
@@ -22,6 +24,7 @@ M                消音、解除
 島や空の様子に合わせて、弦やベルが少しずつ近づいたり遠のいたりします。
 
 アプリを閉じると旅と曲の位置を保存します。次はその続きから。
+3.0 と 3.1 は同じ場所に保存します。片方を閉じてから、もう片方を開いてください。
 初回のみ、2.0 の音量と消音を引き継ぎます。以前の保存内容は残ります。
 
 Windows x64、Vulkan 1.3 対応の GPU とドライバーが必要です。
@@ -29,7 +32,7 @@ Windows x64、Vulkan 1.3 対応の GPU とドライバーが必要です。
 https://m-simplifier.github.io/stillroom/ja.html
 
 
-Stillroom 3.0  /  The coastal line
+Stillroom 3.1  /  The coastal line
 
 Extract the whole folder and open Stillroom.exe. The piano starts.
 Leave the mouse still and the controls fade into the picture.
@@ -38,10 +41,11 @@ Click the picture to take a break. Hear the wind and wheels as the train
 follows the shore. Click anywhere to stop here. Your music keeps playing.
 Switching to another app also stops the train.
 
-Move the mouse while working to see the controls. Use the wheel or arrow
-keys to change volume. Press M to mute or F11 for full screen. Space or R
-opens and closes the window. Esc returns you to work, leaves full screen
-or hides the controls.
+Move the pointer to the bottom edge for volume and full screen. Click the
+speaker to mute. If you see a ! beside it, check your audio output and
+reopen Stillroom. Use the slider, wheel or up and down keys to change volume.
+Press M to mute or F11 for full screen. Space or R opens and closes the
+window. Esc returns you to work, leaves full screen or hides the controls.
 
 The Answering Window
 A short piano phrase comes back over a different bass. As the weather
@@ -49,7 +53,8 @@ changes, strings and bells move closer or recede into the distance.
 
 Closing Stillroom saves your place on the coast and in the score. The next
 session starts there. Version 3 inherits volume and mute on the first run
-and leaves the version 2 bookmark intact.
+and leaves the version 2 bookmark intact. Versions 3.0 and 3.1 share a
+bookmark. Close one before opening the other.
 
 Windows x64 with a Vulkan 1.3 GPU and driver. Works offline.
 https://m-simplifier.github.io/stillroom/

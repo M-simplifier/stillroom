@@ -202,7 +202,7 @@ logs-dir: $(Join-Path $work 'cabal-logs')
     if (Test-Path -LiteralPath $guide -PathType Leaf) { Copy-Item -LiteralPath $guide -Destination $stage }
     $assetPaths = @(
         'prints/atlas.png', 'prints/sky.png', 'prints/reeds.png', 'prints/village.png',
-        'resources/NotoSansJP.otf', 'resources/OFL.txt', 'resources/stillroom.ico',
+        'resources/stillroom.ico',
         'music/shore.wav',
         'instrument/linen.wav', 'instrument/sun.wav', 'instrument/sail.wav', 'instrument/bead.wav'
     )
