@@ -10,7 +10,7 @@
 <link rel="alternate" hreflang="ja" href="ja.html">
 <link rel="alternate" hreflang="en" href="index.html">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="room.css?v=3">
+<link rel="stylesheet" href="room.css?v=31">
 </head>
 <body>
 <header><a class="brand" href="ja.html"><svg viewBox="0 0 42 38" aria-hidden="true"><path d="M6 18a15 15 0 0 1 30 0M1 21h40M7 27h28m-21 6h14"/></svg>Stillroom</a><nav>
@@ -20,8 +20,9 @@
 </nav></header>
 <main>
 <section class="vista" id="window" aria-label="車窓を試す">
- <button id="picture" type="button" aria-label="窓をひらく" aria-pressed="false">
+ <button id="picture" type="button" aria-label="車窓の映像を再生" aria-pressed="false">
    <video muted playsinline preload="none" poster="media/first.webp" width="1280" height="720" src="media/window.mp4" disablepictureinpicture></video>
+   <svg class="sunrise" viewBox="0 0 44 38" aria-hidden="true"><path d="M7 18a15 15 0 0 1 30 0M2 21h40M10 27h24M17 33h10"/><path fill="currentColor" stroke="none" d="M19 7l9 5-9 5z"/></svg>
  </button>
  <div class="intro">
    <h1>作業に、ピアノを。<br>ひと息つくときは、海へ。</h1>
@@ -31,9 +32,6 @@
     <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M2 10h4l6-5v16l-6-5H2zM16 9q4 4 0 8m3-11q7 7 0 14"/></svg>
     <span>音を聴く</span>
   </button>
-  <button type="button" id="ride" aria-pressed="false"><span>窓をひらく</span>
-    <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M2 13h21m-8-8 8 8-8 8"/></svg>
-  </button>
  </div>
  <span role="status" id="notice"></span>
 </section>
@@ -42,8 +40,8 @@
   <h2>止めたところが、<wbr>次の背景に。</h2>
   <p>絵をクリックすると、列車が走り出します。<br>もう一度クリックすると、景色はそこで止まります。<br>ピアノはそのまま流れます。</p>
  </div>
- <div class="get"><a class="download" href="https://github.com/M-simplifier/stillroom/releases/download/v3.0.0/Stillroom-3.0.0-Windows-x64.zip"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v13l-5-5m5 5 5-5M3 16v4h16v-4"/></svg>Windows 版をダウンロード</a>
-  <small>Stillroom 3.0.0 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; 無料</small>
+ <div class="get"><a class="download" href="https://github.com/M-simplifier/stillroom/releases/download/v3.1.0/Stillroom-3.1.0-Windows-x64.zip"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v13l-5-5m5 5 5-5M3 16v4h16v-4"/></svg>Windows 版をダウンロード</a>
+  <small>Stillroom 3.1.0 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; 無料</small>
   <a href="#start" class="ink">動作環境とはじめかた ↓</a>
  </div>
 </section>
@@ -67,14 +65,15 @@
 </section>
 <section id="start" class="width setup">
  <div><h2>はじめかた</h2>
- <p>ZIP をすべて展開し、<strong>Stillroom.exe</strong> を開きます。<br>音量はマウスホイールで。消音は M、全画面は F11 です。</p>
+ <p>ZIP をすべて展開し、<strong>Stillroom.exe</strong> を開きます。<br>絵の下端にポインターを動かすと、音量と全画面の印が現れます。<br>ホイールで音量、M で消音、F11 で全画面にできます。</p>
+ <p>3.0 をお使いの方は、先に閉じてから 3.1 を開いてください。<br>景色も音楽も、続きから始まります。</p>
  <p>Windows x64 と Vulkan 1.3 対応の GPU・ドライバーが必要です。<br>オフラインで使えます。実行ファイルは未署名です。</p>
- <a href="https://github.com/M-simplifier/stillroom/releases/tag/v3.0.0" class="ink">配布ファイルと変更点 ↗</a></div>
- <div class="get"><a class="download" href="https://github.com/M-simplifier/stillroom/releases/download/v3.0.0/Stillroom-3.0.0-Windows-x64.zip"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v13l-5-5m5 5 5-5M3 16v4h16v-4"/></svg>Windows 版をダウンロード</a><a class="ink" href="https://github.com/M-simplifier/stillroom/releases/download/v3.0.0/Stillroom-3.0.0-Windows-x64.zip.sha256">SHA-256 ↓</a></div>
+ <a href="https://github.com/M-simplifier/stillroom/releases/tag/v3.1.0" class="ink">配布ファイルと変更点 ↗</a></div>
+ <div class="get"><a class="download" href="https://github.com/M-simplifier/stillroom/releases/download/v3.1.0/Stillroom-3.1.0-Windows-x64.zip"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v13l-5-5m5 5 5-5M3 16v4h16v-4"/></svg>Windows 版をダウンロード</a><a class="ink" href="https://github.com/M-simplifier/stillroom/releases/download/v3.1.0/Stillroom-3.1.0-Windows-x64.zip.sha256">SHA-256 ↓</a></div>
 </section>
 </main>
 <audio id="piano" preload="none" src="media/window.mp3"></audio>
 <audio id="shore" preload="none" loop src="media/shore.mp3"></audio>
-<script src="room.js?v=3"></script>
+<script src="room.js?v=31"></script>
 <footer><a class="brand" href="ja.html"><svg viewBox="0 0 42 38" aria-hidden="true"><path d="M6 18a15 15 0 0 1 30 0M1 21h40M7 27h28m-21 6h14"/></svg>Stillroom</a><nav><a href="https://github.com/M-simplifier/stillroom">GitHub ↗</a><a href="https://github.com/M-simplifier/stillroom/releases/tag/v2.0.0">旧版 2.0</a><a href="https://github.com/M-simplifier/stillroom/releases/tag/v0.13.0">0.13</a></nav></footer>
 </body></html>

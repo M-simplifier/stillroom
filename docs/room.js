@@ -2,7 +2,7 @@
   'use strict'
   const get = id => document.getElementById(id)
   const jp = document.documentElement.lang === 'ja'
-  const region = get('window'), view = get('picture'), ride = get('ride')
+  const region = get('window'), view = get('picture')
   const film = view.querySelector('video'), shore = get('shore'), music = get('piano')
   const buttons = document.querySelectorAll('[data-music]')
   const text = (a,b) => jp ? a : b
@@ -50,10 +50,8 @@
     film.muted = true
     get('notice').textContent = ''
     region.classList.toggle('riding',on)
-    for (const b of [view,ride]) b.setAttribute('aria-pressed',String(on))
-    const caption = on ? text('ここで止める','Stop here') : text('窓をひらく','Take a ride')
-    view.setAttribute('aria-label',caption)
-    ride.querySelector('span').textContent = caption
+    view.setAttribute('aria-pressed',String(on))
+    view.setAttribute('aria-label',on ? text('ここで止める','Stop here') : text('車窓の映像を再生','Play the train ride'))
     if (on) {
       if (film.ended) film.currentTime = 0
       film.play().catch(error => {
@@ -65,9 +63,13 @@
     wheels()
     wake()
   }
-  for (const b of [view,ride]) b.addEventListener('click',() => travel(!travelling))
+  view.addEventListener('click',() => travel(!travelling))
   for (const b of buttons) b.addEventListener('click',() => setMusic(!listening))
-  region.addEventListener('pointermove',wake)
+  region.addEventListener('pointermove',event => {
+    if (!travelling || event.pointerType === 'touch') return
+    const rect = region.getBoundingClientRect()
+    if (rect.bottom - event.clientY < Math.max(72, rect.height * 0.16)) wake()
+  })
   region.addEventListener('focusin',wake)
   film.addEventListener('ended',() => travel(false))
   music.addEventListener('ended',() => setMusic(false))

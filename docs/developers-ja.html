@@ -10,7 +10,7 @@
 <link rel="alternate" hreflang="ja" href="developers-ja.html">
 <link rel="alternate" hreflang="en" href="developers.html">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="room.css?v=3">
+<link rel="stylesheet" href="room.css?v=31">
 </head>
 <body>
 <header><a class="brand" href="ja.html"><svg viewBox="0 0 42 38" aria-hidden="true"><path d="M6 18a15 15 0 0 1 30 0M1 21h40M7 27h28m-21 6h14"/></svg>Stillroom</a><nav>
@@ -20,7 +20,7 @@
 </nav></header>
 <main><article>
 <div class="copy">
- <p class="eyebrow">STILLROOM　 /　 3.0</p>
+ <p class="eyebrow">STILLROOM　 /　 3.1</p>
  <h1>列車を止めても、<br>ピアノが続く仕組み。</h1>
  <p>橋を渡る列車の、最後の一両がまだ見えている。ここで仕事に戻ったら、見送るところまで見られない。そんなときは、最後の一両を明日まで橋の上に残しておけるようにしました。</p>
 </div>
@@ -29,8 +29,18 @@
  <h2>ひとつの窓に、ふたつの時計</h2>
  <p>旅の時計は、窓を開けていた時間をナノ秒で足し合わせます。絵を一度押すと、時計はその場で止まります。草と手すりが消えるまでの0.42秒は別に数えるので、その間も、島や波は動きません。操作が消えたら、次に描き直す用事ができるまで待ちます。</p>
  <p>演奏の時計が数えるのは、スピーカーに送るためにミックスした音のフレーム数です。先回りして作った音の分は数えません。終了時にはこの二つの数字を保存します。次に開いたときに鍵盤を押し直すと不自然なので、少し前の小節も調べ、まだ鳴っているはずの音は余韻の途中から弾きます。</p>
- <p><a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Window.hs">Window.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Listening.hs">Listening.hs</a></p>
- <h2>橋の向こうを、走りながら描く</h2>
+ <p><a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Window.hs">Window.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Listening.hs">Listening.hs</a></p>
+ <h2>つまみが消えたら</h2>
+ <p>音量のつまみが消えたあと、同じ場所を押せば列車が走ります。下端へポインターを動かすと、つまみが戻ります。では、動かすのと押すのが同時だったら？</p>
+ <p>最後に表示した画面と、今の操作の状態を照らし合わせます。両方につまみがあるときだけ音量を変えます。まだ描いていないつまみに触れて、急に音が大きくなるのを防げます。</p>
+ <p><a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Presentation.hs">Presentation.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Room.hs">Room.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Ink.hs">Ink.hs</a></p>
+</div>
+<figure>
+ <img loading="lazy" width="1408" height="792" src="media/desk.webp?v=31" alt="夕暮れの海に、左下の水平線の印と右下の音量、全画面の印が浮かぶ">
+ <figcaption>Windows 版の起動画面。左下の印を狙う必要はありません。空も海も押せます。</figcaption>
+</figure>
+<div class="copy">
+ <h2>橋の向こうを先に描く</h2>
  <p>最初の灯台と隣の港だけは、起動を早くするために絵にして同梱しました。その先は、画面に二つの島を映しながら、もう一つを別のスレッドで描きます。画面から消えた島は手放します。島の番号が分かれば、同じ岩壁に同じ松を生やせます。</p>
  <p>島の原型は十二種類。あめつちで枝や石を組み、いとなみの時刻表で渡し船を出し、うつろいで波の高さを求めます。石橋の上の赤い三両は別に描きました。車輪の下端は島の絵の上から337ピクセル。48ピクセル上ではパンタグラフが架線に触れています。</p>
 </div>
@@ -41,11 +51,11 @@
 </figure>
 <div class="copy">
  <p>水面のために裏返した絵をもう一枚作ると、絵を直すたびに水面も直すことになります。そこで、海岸線を境に絵を読む座標を折り返しました。海側の座標にだけ、月の光を細かく砕いたのと同じ波を足します。橋の上を走る列車も、窓の明かりも、そのまま水に映ります。</p>
- <p><a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/press/Islands.hs">Islands.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Route.hs">Route.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Light.hs">Light.hs</a></p>
+ <p><a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/press/Islands.hs">Islands.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Route.hs">Route.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Light.hs">Light.hs</a></p>
  <h2>十六秒後の返事</h2>
  <p>最初の四音を覚えてから、十六秒ほど聴いてみてください。違う低音の上に、同じ四音が戻ってきます。この距離感を手がかりに、二小節ずつ歌の続き方を決めています。内声が同じ時刻に似た音を弾きそうなら、内声は一度休みます。</p>
  <p>Aya で鳴らした二つの鍵盤、弓、ベルが楽器です。雨の量や夜の深さが変わると、それぞれの声が少し近づいたり遠ざかったりします。窓を閉じるときは、Haskell Game IO の音量補間で波と車輪の音を絞ります。途中で開き直せば、そのときの音量から引き返せます。</p>
- <p><a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/recital">Aya で弾ける冒頭の譜面</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Score/Writing.hs">Writing.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/field">波と車輪の音</a></p>
+ <p><a href="https://github.com/M-simplifier/stillroom/tree/v3.1.0/edition/recital">Aya で弾ける冒頭の譜面</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Score/Writing.hs">Writing.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.1.0/edition/field">波と車輪の音</a></p>
  <p>このサイトでは、実際の車窓から抜き出した約37秒の映像と、演奏の冒頭64秒を試せます。Windows 版は、開いている間も次の島や音符を作り続けます。</p>
  <p><a class="ink" href="ja.html">← 車窓に戻る</a>　<a href="https://github.com/M-simplifier/stillroom">GitHub ↗</a></p>
 </div>

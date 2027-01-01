@@ -10,7 +10,7 @@
 <link rel="alternate" hreflang="ja" href="developers-ja.html">
 <link rel="alternate" hreflang="en" href="developers.html">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="room.css?v=3">
+<link rel="stylesheet" href="room.css?v=31">
 </head>
 <body>
 <header><a class="brand" href="index.html"><svg viewBox="0 0 42 38" aria-hidden="true"><path d="M6 18a15 15 0 0 1 30 0M1 21h40M7 27h28m-21 6h14"/></svg>Stillroom</a><nav>
@@ -20,7 +20,7 @@
 </nav></header>
 <main><article>
 <div class="copy">
- <p class="eyebrow">STILLROOM　 /　 3.0</p>
+ <p class="eyebrow">STILLROOM　 /　 3.1</p>
  <h1>A train you can stop.<br>A score that carries on.</h1>
  <p>The last carriage is still on the bridge when you go back to work. Leave the app closed until tomorrow if you like. That carriage will be there when you return.</p>
 </div>
@@ -29,7 +29,17 @@
  <h2>Two clocks at the window</h2>
  <p>The journey counts nanoseconds spent riding. A click stops that clock immediately. The grass and rail have their own 420 ms fade, so even during the fade the islands and waves stay put. When the controls disappear, the renderer waits for a reason to draw again.</p>
  <p>The music counts frames mixed for output. Samples waiting in the synthesis queue don’t count yet. On exit we save both numbers. To resume in the middle of a chord, the player looks back for earlier notes and starts partway through each decay.</p>
- <p><a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Window.hs">Window.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Listening.hs">Listening.hs</a></p>
+ <p><a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Window.hs">Window.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Listening.hs">Listening.hs</a></p>
+ <h2>Click where the slider was</h2>
+ <p>Once the volume slider fades away, clicking the same spot starts the train. Moving the pointer to the bottom edge brings the slider back. What happens if you move and click at once?</p>
+ <p>We check the last frame shown against the controls that are active now. Only a slider present in both can change the volume. That way, a slider the renderer hasn’t drawn yet can’t turn the music up.</p>
+ <p><a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Presentation.hs">Presentation.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Room.hs">Room.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Ink.hs">Ink.hs</a></p>
+</div>
+<figure>
+ <img loading="lazy" width="1408" height="792" src="media/desk.webp?v=31" alt="The sunset coast with a horizon mark at left and volume and full screen controls at right">
+ <figcaption>The first view on Windows. You can click the sky or the sea just as you would the little horizon mark.</figcaption>
+</figure>
+<div class="copy">
  <h2>Drawing just beyond the frame</h2>
  <p>The first lighthouse and harbour ship ready to display. From then on, a background thread paints the next island while two are on the GPU. A shore that leaves the frame can be retired. Its number is enough to grow the same pine on the same cliff again.</p>
  <p>There are twelve island studies. Ametsuchi shapes trees and masonry, Itonami schedules ferries, and Utsuroi samples the swell. We draw the three red carriages separately. In the island’s coordinates, their wheels meet the track at row 337 and the pantograph touches its wire 48 pixels above it.</p>
@@ -41,11 +51,11 @@
 </figure>
 <div class="copy">
  <p>To draw a reflection, fold the sampling coordinates around the waterline. Below it, perturb those coordinates with the same waves that break up the moonlight. The red train and the lit windows then have reflections of their own.</p>
- <p><a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/press/Islands.hs">Islands.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Route.hs">Route.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Light.hs">Light.hs</a></p>
+ <p><a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/press/Islands.hs">Islands.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Route.hs">Route.hs</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Light.hs">Light.hs</a></p>
  <h2>An answer sixteen seconds later</h2>
  <p>Hold the first four notes in mind. About sixteen seconds later they return over a different bass. The score goes on to choose how the melody turns every two bars. When an inner voice would strike too close to the tune in pitch and time, it rests.</p>
  <p>Two keyboards, a bowed voice and a bell come from Aya. Rain and night shift the balance between them. Haskell Game IO ramps the wind and wheels down when you stop. Open the window halfway through and the fade reverses from its current level.</p>
- <p><a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/recital">Play the opening in Aya</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/src/Stillroom/Score/Writing.hs">Writing.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.0.0/edition/field">Waves and wheels</a></p>
+ <p><a href="https://github.com/M-simplifier/stillroom/tree/v3.1.0/edition/recital">Play the opening in Aya</a>　<a href="https://github.com/M-simplifier/stillroom/blob/v3.1.0/edition/src/Stillroom/Score/Writing.hs">Writing.hs</a>　<a href="https://github.com/M-simplifier/stillroom/tree/v3.1.0/edition/field">Waves and wheels</a></p>
  <p>The website pairs a 37-second film of four rides with a 64-second recording. The Windows app draws new shores as you travel and keeps writing the music while you work.</p>
  <p><a class="ink" href="index.html">← Back to the window</a>　<a href="https://github.com/M-simplifier/stillroom">GitHub ↗</a></p>
 </div>

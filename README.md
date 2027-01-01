@@ -2,17 +2,21 @@
 
 A piano for work and a railway window for breaks. Free and offline on Windows x64.
 
-[Download the latest release](https://github.com/M-simplifier/stillroom/releases/latest) · [Try the window](https://m-simplifier.github.io/stillroom/) · [日本語](https://m-simplifier.github.io/stillroom/ja.html) · [Controls](edition/Guide.txt)
+[Download Stillroom 3.1 for Windows](https://github.com/M-simplifier/stillroom/releases/download/v3.1.0/Stillroom-3.1.0-Windows-x64.zip) · [Try the window](https://m-simplifier.github.io/stillroom/) · [日本語](https://m-simplifier.github.io/stillroom/ja.html) · [Controls](edition/Guide.txt)
 
 ![The coastal line, just before sunset](docs/media/desk.webp)
 
 Extract the whole folder and open **Stillroom.exe**. The piano starts. The controls fade, leaving a still picture. Click the picture to take the train along the coast. Click again to keep the view. The wheels and wind fall away while the music continues. Close Stillroom and both the journey and the score wait for you.
 
-Requires a Vulkan 1.3 GPU and driver. The app is unsigned. It has no account, analytics or online services. On first use, version 3 copies the volume and mute preferences from version 2 if available. It starts a new journey with a new score and keeps a separate bookmark.
+Move to the bottom edge for volume and full screen. The wheel changes the volume. Press M to mute or F11 to toggle full screen.
+
+**Upgrading from 3.0?** Close it first, then extract 3.1 to a new folder. Both versions share your place in the music and the journey, your volume and your mute setting. Only run one at a time. If you are coming from 2.0, version 3 copies only your volume and mute settings and starts a separate bookmark.
+
+Requires a Vulkan 1.3 GPU and driver. The app is unsigned. It has no account, analytics or online services.
 
 ## How the window works
 
-Move the pointer to the bottom edge to change the volume or enter full screen. [Desk](edition/src/Stillroom/Desk.hs) places the controls and defines their hit areas. [Ink](edition/src/Stillroom/Ink.hs) draws the marks directly on the water. Once you have taken a ride, Stillroom reopens on the picture alone unless the sound is muted or unavailable.
+[Desk](edition/src/Stillroom/Desk.hs) places the controls and defines their hit areas. [Ink](edition/src/Stillroom/Ink.hs) draws the marks directly on the water. [Room](edition/src/Stillroom/Room.hs) checks that a control was visible in the last frame and is still active when you click. After your first ride, Stillroom reopens on the picture alone unless the sound is muted, at zero or unavailable.
 
 [Window](edition/src/Stillroom/Window.hs) counts only the time spent travelling. [Route](edition/src/Stillroom/Route.hs) positions the islands and the ferry and computes daylight and weather. [Print](edition/src/Stillroom/Print.hs) keeps two shores in view and paints the next one in memory. [Light](edition/src/Stillroom/Light.hs) folds the coast into the water in a Haskell fragment shader. When the controls have faded and the window is still, the desktop waits for input.
 
