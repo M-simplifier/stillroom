@@ -177,7 +177,7 @@ run mode a@(Assets _ _ ui) = do
     Verify _ -> pure R.start
     Everyday -> do
       current <- doesFileExist path
-      if current then readRoom path else do
+      R.awaitFocus <$> if current then readRoom path else do
         old <- getXdgDirectory XdgData "Stillroom/2"
         readRoom (old </> "window")
   let config = P.WindowConfig "Stillroom" 1200 675
@@ -211,10 +211,10 @@ run mode a@(Assets _ _ ui) = do
             R.Fullscreen -> toggle
             R.Save -> void (save r)
             R.Quit -> pure ()
-          dispatch size (r,stop) event
+          dispatch presented size (r,stop) event
             | stop = pure (r,True)
             | otherwise = do
-              let (next,tasks) = R.reduce size r event
+              let (next,tasks) = R.reduceOn presented size r event
               mapM_ (control next) tasks
               pure (next,R.Quit `elem` tasks)
       case mode of
@@ -231,6 +231,10 @@ run mode a@(Assets _ _ ui) = do
             let elapsed = now-epoch
                 (due,later) = span ((<=elapsed) . fst) script
                 real = case mode of Everyday -> raw; Verify _ -> []
+                -- Never arm a hit area from an unpresented or resized frame.
+                visibleAt dims
+                  | dirty || dims /= oldSize || fst oldSize <= 0 || snd oldSize <= 0 = D.Clear
+                  | otherwise = R.targets before
                 -- Use host event stamps in dispatch order. Bad or old stamps
                 -- must neither rewind the room nor exceed this sample.
                 handleEvent (r,stop,stamp,bounds) event = do
@@ -238,10 +242,10 @@ run mode a@(Assets _ _ ui) = do
                   let dims = case P.windowEvent event of
                         P.WindowResized x y | x>0 && y>0 -> (x,y)
                         _ -> bounds
-                  (s,done) <- dispatch dims (R.elapse (at-stamp) r,stop) (P.windowEvent event)
+                  (s,done) <- dispatch (visibleAt dims) dims (R.elapse (at-stamp) r,stop) (P.windowEvent event)
                   pure (s,done,at,dims)
             (mid,stop,stamp,currentSize) <- foldM handleEvent (before,False,previous,oldSize) real
-            (room,quit) <- foldM (dispatch currentSize) (R.elapse (now-stamp) mid,stop) (map snd due)
+            (room,quit) <- foldM (dispatch (visibleAt currentSize) currentSize) (R.elapse (now-stamp) mid,stop) (map snd due)
             size@(w,h) <- P.windowFramebufferSize win
             let riding = W.aspect (R.window room)==W.Riding
                 redraw = dirty || size/=oldSize || R.changed before room ||

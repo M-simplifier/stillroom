@@ -3,13 +3,20 @@
 module Stillroom.Desk
   ( Point, Layout, layout, scale, baseline, seal, speaker, track, corners
   , View(..), Target(..), Command(..), Desk(..)
-  , nearEdge, targetAt, select, levelAt
+  , nearEdge, targetAt, select, levelAt, shared
   ) where
 
 type Point = (Int, Int)
 data View = Clear | LevelOnly | Controls deriving (Eq, Show)
 data Target = Loudspeaker | Slider | Screen deriving (Eq, Show)
 data Command = Travel | Sound | Full | Volume Int deriving (Eq, Show)
+
+-- Only controls present in both views can intercept a click.
+shared :: View -> View -> View
+shared Clear _ = Clear
+shared _ Clear = Clear
+shared Controls v = v
+shared LevelOnly _ = LevelOnly
 
 data Desk = Desk
   { view :: !View

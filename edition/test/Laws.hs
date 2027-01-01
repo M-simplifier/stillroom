@@ -32,6 +32,16 @@ main = do
   check "the first visit gives a hint" (display desk == D.Controls && display desktop == D.Clear)
   check "crossing the window leaves it asleep" (not (R.changed desktop (apply desktop (move 412 211))))
   check "seek the lower edge" (display edge == D.Controls && D.hover (R.desk edge) == Just D.Loudspeaker)
+  let batch base = R.reduceOn (R.targets base) size
+      quick base x0 = batch base (fst (batch base base (move x0 320))) (hit x0 320)
+      picture (r,effects) = aspect (R.window r) == Riding && null effects
+      behind = R.awaitFocus desktop
+  check "unfocused startup ignores pointer moves" (apply behind (move 594 320) == behind &&
+      apply (apply behind (P.WindowFocusChanged True)) (move 434 320) == edge)
+  check "new controls cannot intercept the same batch" (all (picture . quick desktop) [434,501,594] &&
+      picture (quick level 594) && snd (quick level 501) == [R.Grab True] &&
+      snd (quick edge 594) == [R.Fullscreen])
+  check "dismissed controls cannot intercept the same batch" (picture (batch edge desktop (hit 501 320)))
   check "only the level" (display level == D.LevelOnly && R.volume level == 65 &&
         display (R.elapse 1400000000 level) == D.Clear && aspect (R.window (apply level (hit 594 320))) == Riding)
   check "listen or mute" (R.quiet (apply edge (hit 434 320)) && R.gainOf (apply (apply edge (press 0x4d)) (press 0x4d)) == R.gainOf edge)

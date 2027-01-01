@@ -3,7 +3,7 @@
 module Stillroom.Room
   ( Room, Effect(..), start, window, reduce, elapse, awake, desk
   , remember, recall, cursor, checkpoint, volume, quiet, changed, gainOf, showTools, sleepMillis
-  , showLevel
+  , showLevel, awaitFocus, targets, reduceOn
   ) where
 
 import Data.Word (Word64)
@@ -32,6 +32,11 @@ data Effect = Quit | Fullscreen | Grab Bool | Save deriving (Eq,Show)
 
 start :: Room
 start = Room (W.begin 0) 0 60 False (Glimpse D.Controls 3600000000) Nothing False True
+
+-- A real window may first appear behind another application. Win32 still
+-- sends pointer moves, even when this window has never received focus.
+awaitFocus :: Room -> Room
+awaitFocus r = r {focused=False}
 
 -- Save only durable choices. Transient interactions and focus cannot replay.
 checkpoint :: Integer -> Room -> Room
@@ -119,8 +124,19 @@ elapse dt r =
 hide :: Room -> Room
 hide r = r {ink=Gone,hot=Nothing}
 
+targets :: Room -> D.View
+targets r | D.strength (desk r) < 0.25 = D.Clear
+          | otherwise = shown r
+
+-- For an event following a successful presentation of this exact room.
 reduce :: D.Point -> Room -> P.WindowEvent -> (Room,[Effect])
-reduce size r event = case event of
+reduce size r = reduceOn (targets r) size r
+
+-- A batch of input can reveal controls and click in the same spot before
+-- the renderer has had a chance to show them. Keep the last frame fixed
+-- throughout the batch. A captured slider still accepts the final release.
+reduceOn :: D.View -> D.Point -> Room -> P.WindowEvent -> (Room,[Effect])
+reduceOn presented size r event = case event of
   P.CloseRequested -> (r, [Quit])
   P.WindowFocusChanged False -> leave r {focused=False}
   P.WindowFocusChanged True -> (r {focused=True},[])
@@ -130,8 +146,8 @@ reduce size r event = case event of
   P.WindowPointerCaptureLost | dragging -> (hide r,[Save])
   _ | not (focused r) -> same
   P.WindowPointerButton P.PointerLeft True x y
-    | riding || D.strength (desk r) < 0.25 -> travel
-    | otherwise -> case D.select layout (shown r) (x,y) of
+    | riding -> travel
+    | otherwise -> case D.select layout (D.shared presented (targets r)) (x,y) of
         D.Volume n -> ((set n r) {ink=Adjusting,hot=Just D.Slider}, [Grab True])
         D.Full -> full
         D.Sound -> mute
