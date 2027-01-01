@@ -21,6 +21,7 @@ import Stillroom.Listening qualified as L
 import Stillroom.Window qualified as W
 import Stillroom.Room qualified as R
 import Stillroom.Print qualified as Print
+import Stillroom.Presentation qualified as Screen
 import System.Directory
 import System.Environment
 import System.FilePath
@@ -224,17 +225,15 @@ run mode a@(Assets _ _ ui) = do
       mix initial
       lastSave <- newIORef 0
       epoch <- getMonotonicTimeNSec
-      let loop :: Word64 -> R.Room -> D.Point -> Bool -> Int -> Int -> [(Word64,P.WindowEvent)] -> IO ()
-          loop previous before oldSize dirty !count !idle script = do
+      let loop :: Word64 -> R.Room -> Screen.Surface -> Int -> Int -> [(Word64,P.WindowEvent)] -> IO ()
+          loop previous before surface !count !idle script = do
             raw <- P.pollWindowEventsStamped win
             now <- getMonotonicTimeNSec
             let elapsed = now-epoch
                 (due,later) = span ((<=elapsed) . fst) script
                 real = case mode of Everyday -> raw; Verify _ -> []
-                -- Never arm a hit area from an unpresented or resized frame.
-                visibleAt dims
-                  | dirty || dims /= oldSize || fst oldSize <= 0 || snd oldSize <= 0 = D.Clear
-                  | otherwise = R.targets before
+                oldSize = Screen.bounds surface
+                visibleAt = Screen.visibleAt surface
                 -- Use host event stamps in dispatch order. Bad or old stamps
                 -- must neither rewind the room nor exceed this sample.
                 handleEvent (r,stop,stamp,bounds) event = do
@@ -248,7 +247,7 @@ run mode a@(Assets _ _ ui) = do
             (room,quit) <- foldM (dispatch (visibleAt currentSize) currentSize) (R.elapse (now-stamp) mid,stop) (map snd due)
             size@(w,h) <- P.windowFramebufferSize win
             let riding = W.aspect (R.window room)==W.Riding
-                redraw = dirty || size/=oldSize || R.changed before room ||
+                redraw = Screen.pending surface || size/=oldSize || R.changed before room ||
                          not (null due) || any invalidate real
                 visible = w>0 && h>0
                 paint = redraw && visible && not quit
@@ -262,11 +261,11 @@ run mode a@(Assets _ _ ui) = do
               writeIORef lastSave elapsed
             when (R.window before /= R.window room
                   || R.gainOf room /= R.gainOf before) (mix room)
-            pending <- if paint then do
+            next <- if paint then do
               ok <- if R.showTools room then soundOK else pure False
               status <- frame stage size ok room >>= G.renderFrame renderer
-              pure (status /= G.FramePresented && status /= G.FrameMinimized)
-              else pure False
+              pure (Screen.afterFrame surface size (R.targets room) status)
+              else pure (if visible then surface else Screen.afterFrame surface size D.Clear G.FrameMinimized)
             unless (null due) $ do
               status <- health
               note (show elapsed ++ " " ++ show (map snd due) ++ " " ++ show (R.window room) ++ " " ++ status)
@@ -285,7 +284,7 @@ run mode a@(Assets _ _ ui) = do
               else do
                 end <- getMonotonicTimeNSec
                 let cost = end-now
-                    busy = (R.awake room && visible) || pending
+                    busy = (R.awake room && visible) || Screen.pending next
                 if busy
                   then when (cost < 16666667) (threadDelay (fromIntegral ((16666667-cost) `div` 1000)))
                   else do
@@ -295,7 +294,7 @@ run mode a@(Assets _ _ ui) = do
                     case mode of
                       Everyday -> void (waitForInput 0 nullPtr (fromIntegral (max 1 timeout)) 0x04ff 4)
                       Verify _ -> threadDelay (fromIntegral timeout*1000)
-                loop now room size pending (if paint then count+1 else count) idles later
+                loop now room next (if paint then count+1 else count) idles later
           invalidate e = case P.windowEvent e of
             P.WindowResized{} -> True
             P.WindowFocusChanged{} -> True
@@ -308,4 +307,4 @@ run mode a@(Assets _ _ ui) = do
                   ,(4700000000,P.WindowFocusChanged True),(4820000000,click)
                   ,(5700000000,click),(6160000000,P.WindowPointerWheel 0 120 450 240)
                   ,(6220000000,P.WindowPointerMoved 968 631),(6300000000,P.CloseRequested)]
-      loop epoch initial size0 True 0 0 (case mode of Everyday -> []; Verify _ -> trial)
+      loop epoch initial (Screen.initial size0) 0 0 (case mode of Everyday -> []; Verify _ -> trial)

@@ -1,7 +1,9 @@
 module Main where
+import GameIO.Graphics qualified as G
 import GameIO.Platform qualified as P
 import Stillroom.Room qualified as R
 import Stillroom.Desk qualified as D
+import Stillroom.Presentation qualified as Screen
 import Stillroom.Window
 import Stillroom.Route
 import Data.List (sort)
@@ -42,6 +44,20 @@ main = do
       picture (quick level 594) && snd (quick level 501) == [R.Grab True] &&
       snd (quick edge 594) == [R.Fullscreen])
   check "dismissed controls cannot intercept the same batch" (picture (batch edge desktop (hit 501 320)))
+  let first = Screen.initial size
+      shown = Screen.afterFrame first size D.Controls G.FramePresented
+      refresh = Screen.afterFrame shown size D.LevelOnly G.FrameDeferred
+      clickOn frame = R.reduceOn (Screen.visibleAt frame size) size edge (hit 434 320)
+  check "deferred refresh preserves the last presented controls"
+    (Screen.pending refresh && Screen.visibleAt refresh size == D.Controls &&
+     R.quiet (fst (clickOn refresh)) && not (Screen.pending shown))
+  check "no targets before presentation or after loss of the surface"
+    (all (picture . clickOn)
+      [first, Screen.afterFrame first size D.Controls G.FrameDeferred,
+       Screen.afterFrame shown size D.Controls G.FrameMinimized,
+       Screen.afterFrame shown size D.Controls G.FrameRecreatePending,
+       Screen.afterFrame shown (1200,675) D.Controls G.FrameDeferred] &&
+       Screen.visibleAt shown (1200,675) == D.Clear)
   check "only the level" (display level == D.LevelOnly && R.volume level == 65 &&
         display (R.elapse 1400000000 level) == D.Clear && aspect (R.window (apply level (hit 594 320))) == Riding)
   check "listen or mute" (R.quiet (apply edge (hit 434 320)) && R.gainOf (apply (apply edge (press 0x4d)) (press 0x4d)) == R.gainOf edge)
