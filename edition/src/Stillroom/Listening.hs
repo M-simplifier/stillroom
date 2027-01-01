@@ -2,225 +2,203 @@ module Stillroom.Listening
   ( Listening
   , withListening
   , setMix
-  , nextPiece
-  , pieceIndex
+  , musicFrame
   , isPlaying
   , audioHealth
   ) where
 
 import Control.Concurrent
-  ( MVar, forkFinally, killThread, modifyMVarMasked_, newEmptyMVar, newMVar
+  ( MVar, forkIOWithUnmask, killThread, modifyMVarMasked_, newEmptyMVar, newMVar
   , putMVar, readMVar, threadDelay, tryReadMVar, withMVar
   )
 import Control.Exception
-  ( AsyncException (ThreadKilled), SomeException, bracket, bracketOnError, catch
-  , displayException, fromException, throwIO
+  ( AsyncException (ThreadKilled), SomeException, bracket, catch
+  , displayException, fromException, throwIO, try
   )
-import Control.Monad (forM, forever, unless, void, when)
-import Data.List.NonEmpty (NonEmpty (..))
-import Data.Traversable (mapAccumL)
+import Control.Monad (unless, void, when)
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.Word (Word64)
 import GameIO.Audio qualified as Audio
+import GameIO.Audio.Score (StereoSample (..), renderStereo)
+import Stillroom.Score qualified as Score
 
 data Listening = Listening
   { device :: !Audio.Audio
-  , album :: !Album
+  , musicVoice :: !Audio.Voice
+  , musicOrigin :: !Integer
   , ambienceClip :: !Audio.PCM
   , playback :: !(MVar Playback)
+  , targetMood :: !(IORef Mood)
   , supplierFinished :: !(MVar (Either SomeException ()))
   }
 
-data Album = Album
-  { pieces :: !(NonEmpty Piece)
-  , albumFrames :: !Int
-  , sampleRate :: !Int
-  , channels :: !Audio.Channels
-  }
-
-data Piece = Piece
-  { number :: !Int
-  , startFrame :: !Int
-  , source :: !Audio.PCMSource
-  }
-
 data Playback = Playback
-  { music :: !Music
+  { started :: !Bool
   , ambience :: !Ambience
   , volume :: !Float
   , opening :: !Float
   }
 
-data Music = Music
-  { stream :: !Audio.AudioStream
-  , origin :: !Int
-  , supply :: !Supply
-  }
+data Ambience = Unopened | Playing !Audio.Voice | Closing !Audio.Voice !Word64 | Paused !Audio.Voice
 
-data Supply = Supply !Piece !Audio.PCMReader
+data Mood = Mood !Float !Float !Float deriving (Eq)
 
-data Ambience = Unopened | Playing !Audio.Voice | Paused !Audio.Voice
+data Supply = Supply !Integer !Mood
 
--- | Start a looping album, initially muted. Album WAVs must use a common
--- sample rate and channel layout. Acquisition errors precede the action.
-withListening :: [FilePath] -> FilePath -> (Listening -> IO a) -> IO a
-withListening paths ambiencePath action = do
-  recordings <- loadAlbum paths
+-- | Load the instruments and prepare the next frames at the saved position.
+-- The first setMix starts the score, including when master volume is zero.
+withListening :: FilePath -> FilePath -> Integer -> (Float, Float, Float) -> (Listening -> IO a) -> IO a
+withListening instrumentPath ambiencePath resumeFrame initialMood action = do
+  bank <- Score.loadBank instrumentPath
   environment <- Audio.loadWav ambiencePath
   Audio.withAudio Audio.defaultAudioConfig $ \audio -> do
-    first <- openMusic audio recordings 0 (firstPiece recordings)
-    state <- newMVar (Playback first Unopened 0 0)
+    let origin = max 0 resumeFrame
+        mood = unitMood initialMood
+    queue <- Audio.openStream audio Score.sampleRate Audio.Stereo (8 * blockFrames)
+    let voice = Audio.streamVoice queue
+    Audio.setVoiceGain voice 0
+    desired <- newIORef mood
+    buffered <- fillStream bank queue origin desired (Supply origin mood)
+    state <- newMVar (Playback False Unopened 0 0)
     finished <- newEmptyMVar
-    let listening = Listening audio recordings environment state finished
-    Audio.resumeVoice (musicVoice first)
+    let listening = Listening audio voice origin environment state desired finished
     bracket
-      (forkFinally (supplyAudio listening) (putMVar finished))
+      (forkIOWithUnmask $ \unmask ->
+        try (unmask (supplyAudio listening bank queue buffered)) >>= putMVar finished)
       (\worker -> killThread worker >> void (readMVar finished))
       (const (action listening))
 
-loadAlbum :: [FilePath] -> IO Album
-loadAlbum [] = ioError (userError "The album has no pieces.")
-loadAlbum (firstPath : remainingPaths) = do
-  first <- Audio.loadWavSource firstPath
-  let rate = Audio.sourceSampleRate first
-      layout = Audio.sourceChannels first
-  remaining <- forM remainingPaths $ \path -> do
-    recording <- Audio.loadWavSource path
-    unless (Audio.sourceSampleRate recording == rate && Audio.sourceChannels recording == layout) $
-      ioError (userError ("Album WAV has a different sample rate or channel layout: " ++ path))
-    pure recording
-  let addPiece (!index, !offset) recording =
-        ((index + 1, offset + Audio.sourceFrames recording), Piece index offset recording)
-      ((_, frames), entries) = mapAccumL addPiece (0, 0) (first :| remaining)
-  pure (Album entries frames rate layout)
-
-firstPiece :: Album -> Piece
-firstPiece recordings = case pieces recordings of
-  first :| _ -> first
-
-pieceAt :: Album -> Int -> Piece
-pieceAt recordings frame = case pieces recordings of
-  first :| rest -> locate first rest
-  where
-    offset = frame `mod` albumFrames recordings
-    locate _ (next : rest) | startFrame next <= offset = locate next rest
-    locate current _ = current
-
-following :: Album -> Piece -> Piece
-following recordings piece = pieceAt recordings (startFrame piece + Audio.sourceFrames (source piece))
-
-openMusic :: Audio.Audio -> Album -> Float -> Piece -> IO Music
-openMusic audio recordings gain piece =
-  bracketOnError
-    (Audio.openStream audio (sampleRate recordings) (channels recordings) capacity)
-    (Audio.stopVoice . Audio.streamVoice) $ \queue -> do
-      Audio.setVoiceGain (Audio.streamVoice queue) gain
-      initial <- openSupply piece
-      buffered <- fillStream recordings queue initial
-      pure (Music queue (startFrame piece) buffered)
-  where
-    capacity = max (3 * blockFrames) (sampleRate recordings * 3 `div` 4)
-
-musicVoice :: Music -> Audio.Voice
-musicVoice = Audio.streamVoice . stream
-
-openSupply :: Piece -> IO Supply
-openSupply piece = Supply piece <$> Audio.openPCMReader (source piece) 0
-
 blockFrames :: Int
-blockFrames = 4096
+blockFrames = 2048
 
--- The queue spans piece boundaries, so the mixer can interpolate through each
--- boundary using the first frame of the next PCM block.
-fillStream :: Album -> Audio.AudioStream -> Supply -> IO Supply
-fillStream recordings queue initial = do
+fillStream :: Score.Bank -> Audio.AudioStream -> Integer -> IORef Mood -> Supply -> IO Supply
+fillStream bank queue origin desired initial = do
   available <- Audio.streamWritableFrames queue
   fill available initial
   where
-    fill remaining current@(Supply piece reader)
+    fill remaining current@(Supply start from)
       | remaining < blockFrames = pure current
       | otherwise = do
-          block <- Audio.readPCMBlock reader blockFrames
-          case block of
-            Nothing -> openSupply (following recordings piece) >>= fill remaining
-            Just pcm -> do
-              written <- Audio.writeStream queue pcm
-              unless (written == Audio.pcmFrames pcm) (ioError (userError "Album audio queue refused a block."))
-              fill (remaining - written) current
+          to <- readIORef desired
+          block <- renderStereo Score.sampleRate blockFrames (musicBlock bank origin start from to)
+          written <- Audio.writeStream queue block
+          unless (written == blockFrames) (ioError (userError "Score audio queue refused a block."))
+          fill (remaining - written) (Supply (start + fromIntegral written) to)
 
-supplyAudio :: Listening -> IO ()
-supplyAudio listening = forever $ do
-  threadDelay 100000
-  modifyMVarMasked_ (playback listening) $ \state -> do
-    let current = music state
-    fed <- fillStream (album listening) (stream current) (supply current)
-    pure state {music = current {supply = fed}}
+supplyAudio :: Listening -> Score.Bank -> Audio.AudioStream -> Supply -> IO ()
+supplyAudio listening bank queue = feed
+  where
+    feed current = do
+      threadDelay 20000
+      finishAmbiencePause listening
+      fillStream bank queue (musicOrigin listening) (targetMood listening) current >>= feed
 
--- | Master volume and window opening, in the range 0 to 1. A closed window
--- pauses the environment loop at its cursor. The album keeps its own clock.
-setMix :: Listening -> Float -> Float -> IO ()
-setMix listening requestedVolume requestedOpening = ignoreClosedEndpoint $
+musicBlock :: Score.Bank -> Integer -> Integer -> Mood -> Mood -> Int -> StereoSample
+musicBlock bank origin start from to = fade
+  where
+    before = Score.passage bank (moodValues from) start blockFrames
+    after = Score.passage bank (moodValues to) start blockFrames
+    blend
+      | from == to = before
+      | otherwise = \i ->
+          let t = fromIntegral i / fromIntegral (blockFrames - 1)
+          in interpolate (ease t) (before i) (after i)
+    fadeFrames = max 2 (div (36 * Score.sampleRate) 1000)
+    elapsed = start - origin
+    fade
+      | elapsed >= fromIntegral fadeFrames = blend
+      | otherwise = \i ->
+          let t = min 1 (fromIntegral (fromInteger elapsed + i) / fromIntegral (fadeFrames - 1))
+          in scale (ease t) (blend i)
+
+ease :: Float -> Float
+ease t = t * t * (3 - 2 * t)
+
+interpolate :: Float -> StereoSample -> StereoSample -> StereoSample
+interpolate t (StereoSample left right) (StereoSample nextLeft nextRight) =
+  StereoSample (left * (1 - t) + nextLeft * t) (right * (1 - t) + nextRight * t)
+
+scale :: Float -> StereoSample -> StereoSample
+scale gain (StereoSample left right) = StereoSample (left * gain) (right * gain)
+
+unit :: Float -> Float
+unit value
+  | isNaN value = 0
+  | otherwise = max 0 (min 1 value)
+
+unitMood :: (Float, Float, Float) -> Mood
+unitMood (night, rain, green) = Mood (unit night) (unit rain) (unit green)
+
+moodValues :: Mood -> (Float, Float, Float)
+moodValues (Mood night rain green) = (night, rain, green)
+
+-- | Master volume, window opening, and the night, rain and green amounts.
+-- Closing the window fades and holds the environment while the score continues.
+setMix :: Listening -> Float -> Float -> (Float, Float, Float) -> IO ()
+setMix listening requestedVolume requestedOpening requestedMood = ignoreClosedEndpoint $
   modifyMVarMasked_ (playback listening) $ \state -> do
-    if master == volume state && open == opening state
+    writeIORef (targetMood listening) mood
+    if started state && master == volume state && open == opening state
       then pure state
       else do
-        when (master /= volume state) (Audio.setVoiceGain (musicVoice (music state)) master)
+        when (master /= volume state) $
+          if started state then rampGain voice master else Audio.setVoiceGain voice master
         environment <- mixAmbience listening master open (ambience state)
-        pure state {ambience = environment, volume = master, opening = open}
+        unless (started state) (Audio.resumeVoice voice)
+        pure (Playback True environment master open)
   where
     master = unit requestedVolume
     open = unit requestedOpening
-    unit value
-      | isNaN value = 0
-      | otherwise = max 0 (min 1 value)
+    !mood = unitMood requestedMood
+    voice = musicVoice listening
 
 mixAmbience :: Listening -> Float -> Float -> Ambience -> IO Ambience
 mixAmbience listening master open environment = case environment of
   Unopened | open > 0 -> do
-    options <- either throwIO pure (Audio.voiceOptions Audio.Loop gain 0)
-    Playing <$> Audio.playSound (device listening) (ambienceClip listening) options
+    options <- either throwIO pure (Audio.voiceOptions Audio.Loop 0 0)
+    voice <- Audio.playSound (device listening) (ambienceClip listening) options
+    Playing voice <$ rampGain voice gain
   Playing voice | open == 0 -> do
-    Audio.pauseVoice voice
-    Audio.setVoiceGain voice 0
-    pure (Paused voice)
-  Playing voice -> Audio.setVoiceGain voice gain >> pure environment
+    rampGain voice 0
+    packets <- Audio.submittedPackets <$> Audio.readAudioStats (device listening)
+    -- Allow one packet already mixing an older gain command to commit.
+    pure (Closing voice (packets + 2))
+  Playing voice -> environment <$ rampGain voice gain
+  Closing voice _ | open > 0 -> Playing voice <$ rampGain voice gain
   Paused voice | open > 0 -> do
-    Audio.setVoiceGain voice gain
+    rampGain voice gain
     Audio.resumeVoice voice
     pure (Playing voice)
   _ -> pure environment
   where
     gain = master * open
 
--- | Start the piece after the one currently being mixed. Prepare the new
--- queue before retiring the old voice so a preparation failure preserves it.
-nextPiece :: Listening -> IO ()
-nextPiece listening = ignoreClosedEndpoint $
-  modifyMVarMasked_ (playback listening) $ \state -> do
-    let current = music state
-        recordings = album listening
-    heard <- Audio.readVoice (musicVoice current)
-    let target = following recordings (currentPiece recordings current heard)
-    bracketOnError
-      (openMusic (device listening) recordings (volume state) target)
-      (Audio.stopVoice . musicVoice) $ \replacement -> do
-        Audio.stopVoice (musicVoice current)
-        Audio.resumeVoice (musicVoice replacement)
-        pure state {music = replacement}
+rampGain :: Audio.Voice -> Float -> IO ()
+rampGain voice gain = Audio.rampVoiceGain voice gain (div Score.sampleRate 40)
+
+finishAmbiencePause :: Listening -> IO ()
+finishAmbiencePause listening = ignoreClosedEndpoint $
+  modifyMVarMasked_ (playback listening) $ \state -> case ambience state of
+    Closing voice readyAfter -> do
+      packets <- Audio.submittedPackets <$> Audio.readAudioStats (device listening)
+      heard <- Audio.readVoice voice
+      if packets >= readyAfter && Audio.voiceGain heard == 0
+        then state {ambience = Paused voice} <$ Audio.pauseVoice voice
+        else pure state
+    _ -> pure state
 
 ignoreClosedEndpoint :: IO () -> IO ()
-ignoreClosedEndpoint action = action `catch` \issue -> case issue of
+ignoreClosedEndpoint action = catch action $ \issue -> case issue of
   Audio.AudioNotRunning -> pure ()
   Audio.VoiceInactive -> pure ()
   other -> throwIO other
 
-currentPiece :: Album -> Music -> Audio.VoiceSnapshot -> Piece
-currentPiece recordings current heard =
-  pieceAt recordings (origin current + Audio.voiceSourceFrame heard)
+-- | The next score frame after those mixed into device output packets.
+musicFrame :: Listening -> IO Integer
+musicFrame listening = mixedScoreFrame listening <$> Audio.readVoice (musicVoice listening)
 
-pieceIndex :: Listening -> IO Int
-pieceIndex listening = withMVar (playback listening) $ \state -> do
-  let current = music state
-  heard <- Audio.readVoice (musicVoice current)
-  pure (number (currentPiece (album listening) current heard))
+mixedScoreFrame :: Listening -> Audio.VoiceSnapshot -> Integer
+mixedScoreFrame listening heard = musicOrigin listening + fromIntegral (Audio.voiceSourceFrame heard)
 
 isPlaying :: Listening -> IO Bool
 isPlaying listening = do
@@ -233,25 +211,19 @@ isPlaying listening = do
 
 audioHealth :: Listening -> IO String
 audioHealth listening = withMVar (playback listening) $ \state -> do
-  let current = music state
-      recordings = album listening
   stats <- Audio.readAudioStats (device listening)
-  heard <- Audio.readVoice (musicVoice current)
+  heard <- Audio.readVoice (musicVoice listening)
   environment <- case ambience state of
     Unopened -> pure ["ambience=off"]
     Playing voice -> ambienceHealth "playing" voice
+    Closing voice _ -> ambienceHealth "closing" voice
     Paused voice -> ambienceHealth "paused" voice
   supplier <- tryReadMVar (supplierFinished listening)
-  let position = Audio.voiceSourceFrame heard
-      piece = currentPiece recordings current heard
-      elapsed = (origin current + position) `mod` albumFrames recordings - startFrame piece
   pure $ unwords $
     [ "status=" ++ show (Audio.audioStatus stats)
     , "packets=" ++ show (Audio.submittedPackets stats)
     , "starved=" ++ show (Audio.streamStarvedFrames stats)
-    , "piece=" ++ show (number piece)
-    , "musicFrame=" ++ show position
-    , "pieceFrame=" ++ show elapsed
+    , "musicFrame=" ++ show (mixedScoreFrame listening heard)
     , "musicGain=" ++ show (Audio.voiceGain heard)
     ] ++ environment ++ [supplierHealth supplier]
   where

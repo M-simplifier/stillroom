@@ -1,7 +1,7 @@
 -- | One description of the controls drives lettering, hit testing and hints.
 module Stillroom.Desk
   ( Type, withType, Command(..), Point, Desk(..), select, typeset
-  , titles, characters, trackTitle, levelAt
+  , characters, levelAt
   ) where
 
 import Data.ByteString qualified as BS
@@ -10,33 +10,23 @@ import GameIO.Graphics
 import GameIO.Text qualified as Text
 import GameIO.Text.Atlas qualified as Atlas
 import GameIO.Text.Render qualified as Ink
-import Stillroom.Route (Chapter, chapterName)
 
 type Point = (Int,Int)
 type Type = Ink.AtlasTexture
 
-data Command = Travel | Sound | Next | Light | Full | Volume Int deriving (Eq,Show)
+data Command = Travel | Sound | Full | Volume Int deriving (Eq,Show)
 data Desk = Desk
   { mouse :: !(Maybe Point)
   , gain :: !Int
   , silent :: !Bool
   , available :: !Bool
-  , track :: !Int
-  , chapter :: !Chapter
+  , location :: !String
   , strength :: !Float
   }
 
-titles :: [String]
-titles = ["水のひかり","橋の下で","白いシャツの午後","夜の渡し","海の見える席"]
-
-trackTitle :: Int -> String
-trackTitle i = case drop i titles of
-  t:_ -> t
-  _ -> "海の見える席"
-
 characters :: String
-characters = concat titles ++ concatMap chapterName [minBound..maxBound] ++
-  "STILLROOM 0123456789.%・窓をひらく音を消す聴次の曲全画面景色替えるが使えません"
+characters = "STILLROOM 0123456789.%窓をひらく音を消す聴全画面が使えません" ++
+  "潮待ち線雨の入江月渡し青群島朝水路"
 
 withType :: Renderer -> FilePath -> (Type -> IO a) -> IO a
 withType renderer path use = do
@@ -60,9 +50,8 @@ palette (w,h) = (s,left,b,buttons)
     b = tall - max (53*s) (0.092*tall)
     area cmd x len = Region cmd (right-x*s) b (len*s) (48*s)
     buttons =
-      [ area Travel 80 160, area Full 200 48, area Next 258 48
-      , area Sound 422 44, area (Volume 0) 341 102
-      , Region Light (left + 82*s) (b-2*s) (167*s) (66*s) ]
+      [ area Travel 80 160, area Full 200 48
+      , area Sound 365 44, area (Volume 0) 284 102 ]
 
 inside :: Point -> Region -> Bool
 inside (px,py) (Region _ x y w h) = abs (fromIntegral px-x) <= w/2 && abs (fromIntegral py-y) <= h/2
@@ -78,7 +67,7 @@ select size point@(px,_) =
 levelAt :: Point -> Int -> Int
 levelAt size px = max 0 (min 100 (round ((fromIntegral px-x)*100/(90*s) + 50)))
   where (s,l,_,_) = palette size
-        x = fromIntegral (fst size) - l - 341*s
+        x = fromIntegral (fst size) - l - 284*s
 
 -- The same small vocabulary draws the transport and the hover border.
 type Pen = [(Float,Float)]
@@ -112,9 +101,7 @@ icon Sound d = stroke 1.7 [(-10,-3),(-6,-3),(-1,-8),(-1,8),(-6,3),(-10,3),(-10,-
   if silent d || gain d == 0 || not (available d)
   then stroke 1.6 [(3,-3),(10,4)] ++ stroke 1.6 [(10,-3),(3,4)]
   else concat [stroke 1.55 [(r*cos a,r*sin a) | i <- [-5..5::Int], let a=fromIntegral i*0.15] | r <- [5,10]]
-icon Next _ = stroke 1.6 [(-7,-8),(5,0),(-7,8),(-7,-8)] ++ stroke 1.8 [(8,-8),(8,8)]
 icon Full _ = concat [stroke 1.55 [(a*3,b*8),(a*10,b*8),(a*10,b*2)] | a <- [-1,1], b <- [-1,1]]
-icon Light _ = stroke 1.4 [(12,3),(16,7),(20,3)]
 icon _ _ = []
 
 typeset :: Type -> Point -> Desk -> [OverlayBatch]
@@ -133,29 +120,27 @@ typeset font size desk
         Right (_,batch) -> [batch]
     hot region = maybe False (\p -> inside p region) (mouse desk)
     near cmd = any (\r@(Region action _ _ _ _) -> cmd==action && hot r) controls
-    brand = text 0.92 left (b-11*s) 10.5 3.8 "STILLROOM" ++
-            text 1 left (b+21*s) 22 4 (chapterName (chapter desk)) ++
-            [ink 0.9 (left + s*fromIntegral (length (chapterName (chapter desk))*26)) (b+7*s) (icon Light desk)] ++
-            text 0.94 (left+166*s) (b+17*s) 13 1
-              (if near Light then "景色を替える" else "")
+    brand = [ink 0.96 (left+19*s) b emblem] ++
+            text 0.90 (left+58*s) (b-9*s) 10.5 3.7 "STILLROOM" ++
+            text 1 (left+57*s) (b+19*s) 20.6 4.2 (location desk)
+    emblem = stroke 1.45 [(14*cos t,-14*sin t-2) | i <- [0..32::Int],let t=fromIntegral i*pi/32] ++
+             concat [stroke 1.45 [(-w,y),(w,y)] | (w,y) <- [(20,1),(14,7),(7,13)]]
     render region@(Region action x y _ _) =
       let bright = if hot region then 1 else 0.88
           note t = text 1 (x-19*s) (y-35*s) 12 0.9 t
       in case action of
         Travel -> ink bright x y (icon Travel desk) :
                   text 1 (x-50*s) (y+5*s) 14.6 1.55 "窓をひらく"
-        Light -> []
         Volume _ ->
           let level = if silent desk || not (available desk) then 0 else fromIntegral (gain desk)/100
               end = 90*level - 45
               label | not (available desk) = "音が使えません"
                     | hot region = show (gain desk) ++ "%"
                     | near Sound = if silent desk || gain desk == 0 then "音を聴く" else "音を消す"
-                    | otherwise = trackTitle (track desk)
+                    | otherwise = ""
           in [ink 0.46 x y (edge 1.2 (-45,0) (45,0)),ink 0.98 x y (edge 1.8 (-45,0) (end,0) ++ dot end 0 3.7)] ++
              text 0.91 (x-45*s) (y-21*s) 11.8 1.25 label
         _ -> [ink bright x y (icon action desk)] ++
              (if not (hot region) then [] else case action of
                Full -> note "全画面"
-               Next -> note "次の曲"
                _ -> [])

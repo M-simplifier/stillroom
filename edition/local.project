@@ -1,2 +1,6 @@
-packages: . ../../haskell-game-io
+packages: .
+          ../../haskell-game-io
+          ../../ametsuchi
+          ../../itonami
+          ../../utsuroi
 optimization: 1

@@ -1,18 +1,28 @@
-# 海と岬、集落、葦を描く
+# 島を一つ先まで描く
 
-GHC 9.14.1 と Cabal を使い、`edition` で次のコマンドを実行します。初回は固定した Game IO の取得に Git が必要です。ビルド用のフォルダー名は英数字にしてください。
+固定した [4つのライブラリー](../package/README.md) を用意して、Windows x64 の `edition` で実行します。制作には GHC 9.14.1 と Cabal 3.18.2.0 を使いました。
 
 ```powershell
-cabal run stillroom:exe:printmaker -- .work/plates
+cabal run --project-file=local.project stillroom:exe:printmaker -- .work/plates
 ```
 
-配布版の4枚を変えずに、新しく描いた版が `.work/plates` に残ります。
+- `sky.png` は夕空、雲、遠くの山、海の下地です。太陽と月は実行中に描きます。
+- `atlas.png` は、最初の灯台と港を起動前に描いたものです。次の島からは同じ `island` 関数を実行中に呼びます。
+- `village.png` は遠くの集落、渡し船、三両の列車です。別々の速度で読み出します。
+- `reeds.png` は手前の草です。最後の40ピクセルを次の一枚に重ねます。
 
-| 出力 | 寸法 | 原画の描画範囲 |
-| --- | --- | --- |
-| `sky.png` | 2400 × 1350 | 空と海の 1600 × 900 を 1.5 倍。不透明。 |
-| `cape.png` | 1950 × 1080 | 灯台のある岬と手前の斜面の 1300 × 720 を 1.5 倍。 |
-| `village.png` | 1220 × 720 | 遠い島の 1220 × 620 の下に余白を足し、小舟を (180, 675) に描く。 |
-| `reeds.png` | 1700 × 320 | 葦の原画を (0, 600) から切り出す。 |
+[Islands.hs](Islands.hs) には、灯台、漁港、石橋、風車、松島、天文台、海の社、造船所、鐘楼、滝、温室、大樹があります。番号を12で割った余りが題材、商が地形や植物の種を決めます。[Route.hs](../src/Stillroom/Route.hs) がこの番号と島の位置を決め、[Print.hs](../src/Stillroom/Print.hs) は次の一島を先に描きます。通過した島をファイルに書き足すことはありません。
 
-`Shiomachi.hs` は習作『潮待ち線』 の座標、色、乱数列、重ね順を移した原稿。`Canvas.hs` が輪郭とグラデーションを描き、Game IO がストレートアルファの RGBA8 PNG に書き出す。ブラウザーで描いた参照画像とは、輪郭のアンチエイリアスや合成時の丸めに差が出る。
+[Light.hs](../src/Stillroom/Light.hs) が四つのテクスチャから一枚の絵を作ります。集落と草は読み込み時に一枚にまとめ、残る三枠は空と左右の島に使います。水に映る景色は島の下側を折り返し、波に合わせて読む位置をずらします。
+
+## サイト用の車窓を収録する
+
+[Reel.hs](Reel.hs) は実際の描画器で、旅の開始から0秒、119秒、326秒、716秒の場面をそれぞれ10秒ずつ描きます。出力は1280×720、24 fps、RGBA のバイト列です。以下はバイナリのパイプに対応した PowerShell 7.4 以降と FFmpeg を使う例です。公式サイトでは場面の境目を1秒ずつ重ねました。
+
+```powershell
+cabal build --project-file=local.project stillroom:exe:reel
+$film = cabal list-bin --project-file=local.project stillroom:exe:reel
+& $film | ffmpeg -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 24 -i pipe:0 -an -pix_fmt yuv420p -movflags +faststart coast.mp4
+```
+
+[冒頭の演奏](../recital/README.md) と [車輪の音](../field/README.md) は映像と別に録音します。

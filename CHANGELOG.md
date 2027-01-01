@@ -1,5 +1,13 @@
 # Releases
 
+## [3.0.0](https://github.com/M-simplifier/stillroom/releases/tag/v3.0.0)
+
+Twelve island studies now grow into a changing coast. Daylight and showers follow the time spent riding. A passing train crosses the viaduct and the ferry follows the swell.
+
+*The Answering Window* is written as it plays. Four Aya instruments respond to light, rain and vegetation. A separate 24-second recording of synthesised wheels and waves fades in and out with the window.
+
+Close the app to save your place in both the music and the landscape. Version 3 starts a new route, inherits only volume and mute from version 2, and leaves older saves alone. Choosing a piece or jumping to a lighting preset is no longer part of the controls. The earlier editions remain available.
+
 ## [2.0.0](https://github.com/M-simplifier/stillroom/releases/tag/v2.0.0)
 
 A new Haskell implementation for Windows x64. A single coastal journey moves through sunset, rain and moonlight. Pause anywhere to leave a still print. Five Aya compositions keep playing as the wheels and waves fade. Controls disappear at rest, then the desktop stops submitting frames.

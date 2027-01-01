@@ -1,7 +1,19 @@
-Stillroom 2.0 uses Haskell Game IO 0.3 by Masaya Shirasawa and contributors.
-The packaging audit is adapted from that project's Windows packager.
-See licenses/Haskell-Game-IO-LICENSE.txt and licenses/audio-codecs.txt.
-https://github.com/M-simplifier/haskell-game-io
+Stillroom 3.0.0 includes these MIT-licensed Haskell libraries.
+
+Haskell Game IO 0.4.4.0, by Masaya Shirasawa and contributors
+  licenses/Haskell-Game-IO-LICENSE.txt and licenses/audio-codecs.txt
+  https://github.com/M-simplifier/haskell-game-io/tree/v0.4.4.0
+Ametsuchi 0.3.2.0, by Masaya Shirasawa
+  licenses/Ametsuchi-LICENSE.txt
+  https://github.com/M-simplifier/ametsuchi/tree/v0.3.2.0
+Itonami 0.1.3.0, by Masaya Shirasawa
+  licenses/Itonami-LICENSE.txt
+  https://github.com/M-simplifier/itonami/tree/v0.1.3.0
+Utsuroi 0.2.4.0, by Masaya Shirasawa
+  licenses/Utsuroi-LICENSE.txt
+  https://github.com/M-simplifier/utsuroi/tree/v0.2.4.0
+
+The packaging audit is adapted from the Haskell Game IO Windows packager.
 
 Noto Sans JP is distributed with its SIL Open Font License in resources/OFL.txt.
 The Haskell libraries, GHC RTS, MinGW-w64, LLVM compiler runtime and libffi

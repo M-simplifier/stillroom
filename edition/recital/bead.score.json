@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "title": "Stillroom / bead",
+  "id": "bead",
+  "tempo": 60,
+  "bars": 9,
+  "beatsPerBar": 7,
+  "masterGain": 0.84,
+  "tracks": [
+    {
+      "id": "hand0",
+      "name": "bell",
+      "instrument": "bell",
+      "gain": 0.69,
+      "pan": 0.27,
+      "patch": {
+        "attack": 0.012,
+        "release": 1.63,
+        "cutoff": 3550,
+        "resonance": 0.06,
+        "tone": 0.045,
+        "delaySend": 0,
+        "delayFeedback": 0
+      }
+    },
+    {
+      "id": "hand1",
+      "name": "piano",
+      "instrument": "piano",
+      "gain": 0.71,
+      "pan": 0.11,
+      "patch": {
+        "attack": 0.007,
+        "release": 1.2,
+        "cutoff": 2700,
+        "resonance": 0.06,
+        "tone": 0.16,
+        "delaySend": 0,
+        "delayFeedback": 0
+      },
+      "automation": [
+        {
+          "parameter": "pedal",
+          "points": [
+            [
+              0,
+              0.43
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "keys",
+      "length": 63,
+      "notes": [
+        [
+          0,
+          0.47,
+          62,
+          0.38
+        ],
+        [
+          7,
+          0.47,
+          65,
+          0.38
+        ],
+        [
+          14,
+          0.47,
+          68,
+          0.38
+        ],
+        [
+          21,
+          0.47,
+          71,
+          0.38
+        ],
+        [
+          28,
+          0.47,
+          74,
+          0.38
+        ],
+        [
+          35,
+          0.47,
+          77,
+          0.38
+        ],
+        [
+          42,
+          0.47,
+          80,
+          0.38
+        ],
+        [
+          49,
+          0.47,
+          83,
+          0.38
+        ],
+        [
+          56,
+          0.47,
+          86,
+          0.38
+        ]
+      ]
+    }
+  ],
+  "clips": [
+    {
+      "track": "hand0",
+      "pattern": "keys",
+      "at": 0
+    },
+    {
+      "track": "hand1",
+      "pattern": "keys",
+      "at": 0
+    }
+  ],
+  "mixer": {
+    "tracks": [
+      {
+        "id": "hand0",
+        "sends": [
+          {
+            "to": "room",
+            "gain": 0.73
+          }
+        ]
+      },
+      {
+        "id": "hand1",
+        "sends": [
+          {
+            "to": "room",
+            "gain": 0.58
+          }
+        ]
+      }
+    ],
+    "buses": [
+      {
+        "id": "room",
+        "inserts": [
+          {
+            "type": "reverb",
+            "mix": 1,
+            "decay": 3.8,
+            "preDelayMs": 27
+          },
+          {
+            "type": "highpass",
+            "hz": 145
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,46 +1,80 @@
 <!doctype html>
-<html lang="ja"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stillroom ｜作業の音楽、ひと息つくための車窓</title>
-<meta name="description" content="作業中は静かな一枚の絵と音楽。クリックで海沿いの列車に。Windows 用の無料アプリです。">
-<meta name="theme-color" content="#f6f4eb">
-<meta property="og:image" content="https://m-simplifier.github.io/stillroom/media/sun.webp">
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stillroom · 作業の音楽と、休憩のための車窓</title>
+<meta name="description" content="作業の間はピアノと静かな絵。クリックすると、列車が海沿いを走り出します。無料の Windows アプリです。">
+<meta name="theme-color" content="#faf8f0">
+<meta property="og:image" content="https://m-simplifier.github.io/stillroom/media/first.webp">
 <link rel="alternate" hreflang="ja" href="ja.html">
 <link rel="alternate" hreflang="en" href="index.html">
-<link rel="stylesheet" href="room.css">
-</head><body class="front">
-<header><a class="word" href="ja.html"><svg class="mark" width="38" height="36" viewBox="0 0 38 36" aria-hidden="true"><circle cx="19" cy="13" r="7.4"/><path d="M2 23h34M6 27h10m5 0h10M11 31h13"/></svg>Stillroom</a><nav><a class="nav-get" href="#download">入手</a><a href="#listen">音楽</a><a href="developers-ja.html">つくり方</a><a href="index.html" lang="en">EN</a></nav></header>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="room.css?v=3">
+</head>
+<body>
+<header><a class="brand" href="ja.html"><svg viewBox="0 0 42 38" aria-hidden="true"><path d="M6 18a15 15 0 0 1 30 0M1 21h40M7 27h28m-21 6h14"/></svg>Stillroom</a><nav>
+<a href="developers-ja.html">つくり方</a>
+<a href="index.html" lang="en">EN</a>
+<a href="#download" class="jump"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v13l-5-5m5 5 5-5M3 16v4h16v-4"/></svg>入手</a>
+</nav></header>
 <main>
-<section class="coast" aria-label="潮待ち線の試乗">
- <button id="view" aria-pressed="false" aria-label="窓をひらく"><canvas></canvas></button>
+<section class="vista" id="window" aria-label="車窓を試す">
+ <button id="picture" type="button" aria-label="窓をひらく" aria-pressed="false">
+   <video muted playsinline preload="none" poster="media/first.webp" width="1280" height="720" src="media/window.mp4" disablepictureinpicture></video>
+ </button>
  <div class="intro">
-   <h1>作業に、音楽を。<br>ひと息つくときは、海へ。</h1>
-   <p>絵をクリックすると、列車が走り出します。</p>
+   <h1>作業に、ピアノを。<br>ひと息つくときは、海へ。</h1>
  </div>
- <div class="try"><button id="sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg><span>音を聴く</span></button><button id="ride">窓をひらく <span>→</span></button></div>
- <small id="return">もう一度クリックで、作業に戻る</small>
+ <div class="try">
+  <button type="button" data-music aria-pressed="false">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M2 10h4l6-5v16l-6-5H2zM16 9q4 4 0 8m3-11q7 7 0 14"/></svg>
+    <span>音を聴く</span>
+  </button>
+  <button type="button" id="ride" aria-pressed="false"><span>窓をひらく</span>
+    <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M2 13h21m-8-8 8 8-8 8"/></svg>
+  </button>
+ </div>
+ <span role="status" id="notice"></span>
 </section>
-<section class="release" id="download">
- <div><h2>仕事に戻ると、<br>今の景色が絵になる。</h2>
- <p>音楽はそのまま。波と車輪の音が遠のきます。<br>次の休憩は、さっきの続きから。</p></div>
- <div class="get"><a class="download" href="https://github.com/M-simplifier/stillroom/releases/download/v2.0.0/Stillroom-2.0.0-Windows-x64.zip" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>Windows 版をダウンロード</a><p>Stillroom 2.0　·　Windows x64　·　Vulkan<br>無料　約61 MB　オフラインで使えます</p></div>
+<section class="lead width" id="download">
+ <div>
+  <h2>止めたところが、<wbr>次の背景に。</h2>
+  <p>絵をクリックすると、列車が走り出します。<br>もう一度クリックすると、景色はそこで止まります。<br>ピアノはそのまま流れます。</p>
+ </div>
+ <div class="get"><a class="download" href="https://github.com/M-simplifier/stillroom/releases/download/v3.0.0/Stillroom-3.0.0-Windows-x64.zip"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v13l-5-5m5 5 5-5M3 16v4h16v-4"/></svg>Windows 版をダウンロード</a>
+  <small>Stillroom 3.0.0 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; 無料</small>
+  <a href="#start" class="ink">動作環境とはじめかた ↓</a>
+ </div>
 </section>
-<section id="listen">
- <div class="record"><div class="jacket"><img src="media/moon.webp" width="1408" height="792" alt="月明かりに照らされた岬の灯台" loading="lazy">
- <strong>海の見える席</strong><span>STILLROOM　 /　 01</span></div></div>
- <div class="music"><span class="eyebrow">ORIGINAL ALBUM　 /　 06:53</span>
- <h2>海の見える席</h2><p>窓辺のピアノから始まる、五つの曲。</p>
- <ol><li><button data-id="0" aria-pressed="false"><span class="counter">01</span><span class="track">水のひかり</span><span class="length">0:48</span><span class="play"></span></button></li>
-<li><button data-id="1" aria-pressed="false"><span class="counter">02</span><span class="track">橋の下で</span><span class="length">1:20</span><span class="play"></span></button></li>
-<li><button data-id="2" aria-pressed="false"><span class="counter">03</span><span class="track">白いシャツの午後</span><span class="length">1:29</span><span class="play"></span></button></li>
-<li><button data-id="3" aria-pressed="false"><span class="counter">04</span><span class="track">夜の渡し</span><span class="length">1:34</span><span class="play"></span></button></li>
-<li><button data-id="4" aria-pressed="false"><span class="counter">05</span><span class="track">海の見える席</span><span class="length">1:43</span><span class="play"></span></button></li></ol><p id="status" role="status"></p></div>
+<section class="nocturne">
+ <img alt="月の下、三両の列車が石橋を渡る" loading="lazy" width="1408" height="792" src="media/bridge.webp">
+ <div class="score width" id="listen">
+  <div><p class="eyebrow">試聴　／　最初の64秒</p>
+    <h2>灯りを返す</h2>
+    <button id="track" data-music aria-pressed="false"><i aria-hidden="true"></i><span>音を聴く</span><b aria-hidden="true"></b><time>0:00</time></button>
+  </div>
+  <p>短い旋律が、違う低音にのって帰ってきます。<br>雨が降ると、遠くでベルが鳴ります。<br>アプリでは、次々に生まれる旋律に、<wbr>その場所の音が重なります。</p>
+ </div>
 </section>
-<section class="closing">
- <img src="media/rain.webp" width="1408" height="792" alt="雨の入江を走る列車からの眺め">
- <div><h2>はじめかた</h2><p>ZIP を展開し、Stillroom.exe を開くと音楽が始まります。少し待つと操作ボタンが消え、絵だけが残ります。</p>
- <p>窓をひらくのも閉じるのも、絵を一度クリックするだけ。マウスを動かすと、音量や曲、景色を選べます。</p>
- <p class="fine">2.0 は内蔵の音楽と車窓に絞りました。自分の音楽や画像、自由散歩は<a href="https://github.com/M-simplifier/stillroom/releases/tag/v0.13.0">旧版 0.13</a>で引き続き使えます。</p>
- <a class="line" href="https://github.com/M-simplifier/stillroom/releases/tag/v2.0.0">動作環境と配布ファイル ↗</a></div>
+<section class="journey width">
+ <div><h2>また、ここから。</h2>
+ <p>列車に乗っている間だけ、島々に朝と夜が訪れます。<br>仕事に戻ると、列車もひと休み。</p>
+ <p>明日開けば、今日の景色と、曲の続きから。</p>
+ <a href="developers-ja.html" class="ink">車窓と楽譜のつくり方 ↗</a>
+ </div>
+ <figure><img width="1408" height="792" src="media/pier.webp" loading="lazy" alt="雨の中、一本の木と桟橋のある島"></figure>
 </section>
-</main><script src="room.js"></script><footer><a class="word" href="ja.html"><svg class="mark" width="38" height="36" viewBox="0 0 38 36" aria-hidden="true"><circle cx="19" cy="13" r="7.4"/><path d="M2 23h34M6 27h10m5 0h10M11 31h13"/></svg>Stillroom</a><div><a href="developers-ja.html">開発の話</a><a href="https://github.com/M-simplifier/stillroom">GitHub ↗</a><a href="https://github.com/M-simplifier/stillroom/releases/tag/v0.13.0">旧版 0.13</a></div></footer></body></html>
+<section id="start" class="width setup">
+ <div><h2>はじめかた</h2>
+ <p>ZIP をすべて展開し、<strong>Stillroom.exe</strong> を開きます。<br>音量はマウスホイールで。消音は M、全画面は F11 です。</p>
+ <p>Windows x64 と Vulkan 1.3 対応の GPU・ドライバーが必要です。<br>オフラインで使えます。実行ファイルは未署名です。</p>
+ <a href="https://github.com/M-simplifier/stillroom/releases/tag/v3.0.0" class="ink">配布ファイルと変更点 ↗</a></div>
+ <div class="get"><a class="download" href="https://github.com/M-simplifier/stillroom/releases/download/v3.0.0/Stillroom-3.0.0-Windows-x64.zip"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v13l-5-5m5 5 5-5M3 16v4h16v-4"/></svg>Windows 版をダウンロード</a><a class="ink" href="https://github.com/M-simplifier/stillroom/releases/download/v3.0.0/Stillroom-3.0.0-Windows-x64.zip.sha256">SHA-256 ↓</a></div>
+</section>
+</main>
+<audio id="piano" preload="none" src="media/window.mp3"></audio>
+<audio id="shore" preload="none" loop src="media/shore.mp3"></audio>
+<script src="room.js?v=3"></script>
+<footer><a class="brand" href="ja.html"><svg viewBox="0 0 42 38" aria-hidden="true"><path d="M6 18a15 15 0 0 1 30 0M1 21h40M7 27h28m-21 6h14"/></svg>Stillroom</a><nav><a href="https://github.com/M-simplifier/stillroom">GitHub ↗</a><a href="https://github.com/M-simplifier/stillroom/releases/tag/v2.0.0">旧版 2.0</a><a href="https://github.com/M-simplifier/stillroom/releases/tag/v0.13.0">0.13</a></nav></footer>
+</body></html>

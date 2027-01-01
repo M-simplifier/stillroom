@@ -2,7 +2,7 @@
 -- Its only output is a new room and the effects requested by that input.
 module Stillroom.Room
   ( Room, Effect(..), start, window, reduce, elapse, awake, desk, alpha
-  , remember, recall, volume, quiet, changed, gainOf, showTools, sleepMillis
+  , remember, recall, cursor, checkpoint, volume, quiet, changed, gainOf, showTools, sleepMillis
   ) where
 
 import Data.Word (Word64)
@@ -10,11 +10,12 @@ import GameIO.Animation qualified as A
 import GameIO.Platform qualified as P
 import Stillroom.Window qualified as W
 import Stillroom.Desk qualified as D
-import Stillroom.Route (chapterAt, nextChapter)
+import Stillroom.Route (line, placeName)
 import Text.Read (readMaybe)
 
 data Room = Room
   { window :: !W.Window
+  , cursor :: !Integer
   , volume :: !Int
   , quiet :: !Bool
   , pointer :: !(Maybe D.Point)
@@ -23,24 +24,37 @@ data Room = Room
   , dragging :: !Bool
   } deriving (Eq,Show)
 
-data Effect = Quit | Fullscreen | Skip | Grab Bool | Save deriving (Eq,Show)
+data Effect = Quit | Fullscreen | Grab Bool | Save deriving (Eq,Show)
 
 start :: Room
-start = Room (W.begin 0) 60 False Nothing 6400000000 False False
+start = Room (W.begin 0) 0 60 False Nothing 6400000000 False False
 
 -- Save only durable choices. Transient interactions and focus cannot replay.
-remember :: Room -> String
-remember r = unwords ["SR2",show (W.watched (window r)),show (volume r),show (quiet r)] ++ "\n"
+checkpoint :: Integer -> Room -> Room
+checkpoint frame r = r {cursor = max 0 frame}
 
+remember :: Room -> String
+remember r = unwords ["SR3",show (W.watched (window r)),show (cursor r),show (volume r),show (quiet r)] ++ "\n"
+
+-- Edition two knew nothing of these islands or this score. Inherit the
+-- listener's level and mute preference without moving its own bookmark.
 recall :: String -> Maybe Room
 recall raw = case words raw of
-  ["SR2",position,v,q] | length position <= 25 -> do
-    t <- readMaybe position
-    n <- readMaybe v
-    muted <- readMaybe q
-    if t < 0 || n < 0 || n > 100 then Nothing else
-      Just start { window=W.begin t, volume=n, quiet=muted }
+  ["SR2",position,v,q] -> do
+    _ <- number position
+    readPlace "0" "0" v q
+  ["SR3",position,frame,v,q] -> readPlace position frame v q
   _ -> Nothing
+  where
+    number s | null s || length s > 22 || any (\c -> c<'0' || c>'9') s = Nothing
+             | otherwise = readMaybe s :: Maybe Integer
+    readPlace position frame v q = do
+      t <- number position
+      f <- number frame
+      n <- number v
+      muted <- readMaybe q
+      if n > 100 || t > 10^(19::Int) then Nothing else
+        Just start { window=W.begin t, cursor=f, volume=fromInteger n, quiet=muted }
 
 gainOf :: Room -> Float
 gainOf r | quiet r = 0
@@ -67,9 +81,9 @@ alpha r
   | not (showTools r) = 0
   | otherwise = realToFrac (A.applyEasing A.smoothstep (fromIntegral (timeout r) / fromIntegral fade))
 
-desk :: Room -> Bool -> Int -> D.Desk
-desk r ok index = D.Desk (pointer r) (volume r) (quiet r) ok index
-                   (chapterAt (W.seconds (window r))) (alpha r)
+desk :: Room -> Bool -> D.Desk
+desk r ok = D.Desk (pointer r) (volume r) (quiet r) ok
+                   (placeName (W.tide (window r) line)) (alpha r)
 
 changed :: Room -> Room -> Bool
 changed old new = window old /= window new || alpha old /= alpha new ||
@@ -103,8 +117,6 @@ reduce size r event = case event of
       _ | riding -> same
       0x7a -> command D.Full
       0x4d -> command D.Sound
-      0x4e -> command D.Next
-      0x43 -> command D.Light
       0x26 -> command (D.Volume (volume r+5))
       0x28 -> command (D.Volume (volume r-5))
       _ -> same
@@ -126,7 +138,5 @@ reduce size r event = case event of
     command D.Sound
       | volume r==0 = (set 45 (reveal r),[Save])
       | otherwise = ((reveal r){quiet=not (quiet r)},[Save])
-    command D.Next = (reveal r,[Skip])
-    command D.Light = ((reveal r){window=W.begin (nextChapter (W.seconds pane))},[Save])
     command D.Full = ((reveal r){fullscreen=not (fullscreen r)},[Fullscreen])
     command (D.Volume n) = (set n (reveal r),[Save])

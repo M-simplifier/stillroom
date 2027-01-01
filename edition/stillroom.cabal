@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name: stillroom
-version: 2.0.0
+version: 3.0.0
 synopsis: A piano and the view from a railway window
 build-type: Simple
 license: MIT
@@ -9,15 +9,18 @@ common checked
   default-language: GHC2021
   ghc-options: -Wall -Wcompat -Wincomplete-uni-patterns -Wincomplete-record-updates -threaded -rtsopts
   build-depends: base >=4.18 && <4.23, bytestring, directory, filepath, containers,
-                 haskell-game-io:{audio,core,graphics} ==0.3.0.0
+                 haskell-game-io:{audio,core,graphics} ==0.4.4.0,
+                 ametsuchi ==0.3.2.0, itonami ==0.1.3.0, utsuroi ==0.2.4.0,
+                 array, transformers
 
 executable stillroom
   import: checked
-  hs-source-dirs: app, src
+  hs-source-dirs: app, src, press
   main-is: Main.hs
   other-modules:
     Stillroom.Window, Stillroom.Route, Stillroom.Listening,
-    Stillroom.Light, Stillroom.Print, Stillroom.Desk, Stillroom.Room
+    Stillroom.Light, Stillroom.Print, Stillroom.Desk, Stillroom.Room,
+    Stillroom.Score, Stillroom.Score.Writing, Islands, Canvas
   ghc-options: -with-rtsopts=-N2 -optl-mwindows
   extra-libraries: user32, kernel32
   if !os(windows)
@@ -34,12 +37,25 @@ executable listen-check
   import: checked
   hs-source-dirs: test, src
   main-is: Listen.hs
-  other-modules: Stillroom.Listening
+  other-modules: Stillroom.Listening, Stillroom.Score, Stillroom.Score.Writing
 
 executable printmaker
   import: checked
   hs-source-dirs: press
   default-language: GHC2024
   main-is: Main.hs
-  other-modules: Canvas, Shiomachi
-  build-depends: array, transformers
+  other-modules: Canvas, Shiomachi, Islands
+
+
+executable recital
+  import: checked
+  hs-source-dirs: recital, src
+  main-is: Take.hs
+  other-modules: Stillroom.Score, Stillroom.Score.Writing, Stillroom.Route
+
+
+executable reel
+  import: checked
+  hs-source-dirs: press, src
+  main-is: Reel.hs
+  other-modules: Canvas, Islands, Stillroom.Light, Stillroom.Print, Stillroom.Route, Stillroom.Window
